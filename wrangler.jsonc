@@ -1,0 +1,49 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sample-kobo-reply",
+  "main": "src/worker.ts",
+  "compatibility_date": "2025-09-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sample-kobo-reply",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "env": {
+    "production": {
+      "vars": {
+        "OPENAI_REALTIME_MODEL": "gpt-realtime-2.1",
+        "MAIL_FROM": "noreply@reply.example.com",
+        "PUBLIC_BASE_URL": "https://reply.sample-kobo.example.com",
+        "INQUIRY_SERVICE_STATE": "unreleased"
+      },
+      "send_email": [{ "name": "EMAIL" }],
+      "durable_objects": { "bindings": [{ "name": "INQUIRY_CALL_SESSION", "class_name": "InquiryCallSession" }] },
+      "r2_buckets": [{ "binding": "RECORDINGS", "bucket_name": "sample-kobo-reply-recordings" }],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "sample-kobo-reply",
+          "migrations_dir": "migrations"
+        }
+      ]
+    }
+  },
+  "assets": {
+    "directory": "./dist/web",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/w/*"]
+  },
+  "triggers": { "crons": ["* * * * *", "17 3 * * *"] },
+  "durable_objects": { "bindings": [{ "name": "INQUIRY_CALL_SESSION", "class_name": "InquiryCallSession" }] },
+  "migrations": [{ "tag": "v7", "new_sqlite_classes": ["InquiryCallSession"] }],
+  "r2_buckets": [{ "binding": "RECORDINGS", "bucket_name": "sample-kobo-reply-recordings" }],
+  "vars": {
+    "OPENAI_REALTIME_MODEL": "gpt-realtime-2.1",
+    "INQUIRY_SERVICE_STATE": "unreleased"
+  },
+  "observability": { "enabled": false }
+}

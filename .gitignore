@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.wrangler/
+.local/
+.cdp-tools/
+*.log
+storybook-static/
+test-results/
+playwright-report/
+
+# Local secrets and overrides for wrangler dev (never committed)
+.dev.vars
+.wrangler-state/

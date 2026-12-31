@@ -1,0 +1,122 @@
+import { Globe } from '@/shared/presentation/LucideIcons';
+import type { OrganizationSummary } from '../../../../../src/contract/v1/dto';
+import { Alert, AlertDescription } from '../../../components/ui/Alert';
+import { Button } from '../../../components/ui/Button';
+import { Card } from '../../../components/ui/Card';
+import { Input } from '../../../components/ui/Input';
+import { Label } from '../../../components/ui/Label';
+import { Switch } from '../../../components/ui/Switch';
+import type { KnowledgeDocumentDraft } from '../../domain/KnowledgeDocumentDraft';
+
+const FIELD_LABEL_CLASS = 'flex flex-col gap-2 text-[15px] font-bold text-text';
+
+const TEXT_AREA_CLASS =
+  'min-h-48 w-full rounded-lg border border-line bg-surface p-3 text-base font-normal text-text focus-visible:outline-2 focus-visible:outline-primary';
+
+export const KnowledgeDocumentForm = ({
+  draft,
+  onDraftChange,
+  organizations,
+  isNew,
+  published,
+  saving,
+  message,
+  onSave,
+  onPublishedChange,
+}: {
+  readonly draft: KnowledgeDocumentDraft;
+  readonly onDraftChange: (draft: KnowledgeDocumentDraft) => void;
+  readonly organizations: readonly OrganizationSummary[];
+  readonly isNew: boolean;
+  readonly published: boolean;
+  readonly saving: boolean;
+  readonly message: { readonly tone: 'error' | 'success'; readonly text: string } | null;
+  readonly onSave: () => void;
+  readonly onPublishedChange: (published: boolean) => void;
+}) => (
+  <form
+    className="flex max-w-[1040px] flex-col gap-5"
+    onSubmit={(event) => {
+      event.preventDefault();
+      onSave();
+    }}
+  >
+    <Card className="p-6">
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="min-h-11 text-[15px] font-bold text-text">公開</span>
+          <Switch
+            aria-label="公開"
+            checked={published}
+            disabled={isNew || saving}
+            onCheckedChange={onPublishedChange}
+          />
+        </div>
+        <Label className={FIELD_LABEL_CLASS}>
+          題名
+          <Input
+            value={draft.title}
+            className="font-normal"
+            maxLength={200}
+            required
+            onChange={(event) => onDraftChange({ ...draft, title: event.target.value })}
+          />
+        </Label>
+        <Label className={FIELD_LABEL_CLASS}>
+          本文
+          <textarea
+            className={TEXT_AREA_CLASS}
+            value={draft.body}
+            maxLength={20000}
+            required
+            onChange={(event) => onDraftChange({ ...draft, body: event.target.value })}
+          />
+        </Label>
+        <Label className={FIELD_LABEL_CLASS}>
+          出典の URL
+          <div className="relative">
+            <Globe
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted"
+            />
+            <Input
+              type="url"
+              inputMode="url"
+              value={draft.sourceUrl}
+              placeholder="https://"
+              className="pl-10 font-normal"
+              onChange={(event) => onDraftChange({ ...draft, sourceUrl: event.target.value })}
+            />
+          </div>
+        </Label>
+        <Label className={FIELD_LABEL_CLASS}>
+          組織
+          <select
+            className="min-h-12 w-full rounded-lg border border-line bg-surface px-3 text-base font-normal text-text focus-visible:outline-2 focus-visible:outline-primary"
+            value={draft.organizationId ?? ''}
+            onChange={(event) =>
+              onDraftChange({ ...draft, organizationId: event.target.value === '' ? null : event.target.value })
+            }
+          >
+            <option value="">全体</option>
+            {organizations.map((organization) => (
+              <option key={organization.id} value={organization.id}>
+                {organization.name}
+              </option>
+            ))}
+          </select>
+        </Label>
+      </div>
+    </Card>
+    {message === null ? null : (
+      <Alert variant={message.tone === 'error' ? 'destructive' : 'default'}>
+        <AlertDescription>{message.text}</AlertDescription>
+      </Alert>
+    )}
+    <div className="flex justify-end">
+      <Button type="submit" disabled={saving} className="min-w-[160px] max-sm:w-full">
+        保存
+      </Button>
+    </div>
+  </form>
+);

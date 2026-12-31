@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Noto Sans JP", "Noto Sans CJK JP", sans-serif;
+  --color-primary: #2f5e9e;
+  --color-on-primary: #ffffff;
+  --color-sidebar: #1b2a41;
+  --color-sidebar-text: #c9d3e3;
+  --color-page: #f6f8fb;
+  --color-surface: #ffffff;
+  --color-line: #dfe5ee;
+  --color-text: #1b2a41;
+  --color-muted: #54637a;
+  --color-soft: #eaf1fa;
+  --color-on-soft: #1f4675;
+  --color-danger-fg: #b42318;
+  --color-danger-bg: #fdeded;
+  --color-background: #ffffff;
+  --color-foreground: #1b2a41;
+  --color-card: #ffffff;
+  --color-card-foreground: #1b2a41;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #1b2a41;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #eaf1fa;
+  --color-secondary-foreground: #1f4675;
+  --color-muted-foreground: #54637a;
+  --color-accent: #eaf1fa;
+  --color-accent-foreground: #1f4675;
+  --color-destructive: #b42318;
+  --color-border: #dfe5ee;
+  --color-input: #dfe5ee;
+  --color-ring: #2f5e9e;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-line);
+  }
+}
+
+body {
+  font-size: 16px;
+  line-height: 1.6;
+  background: var(--color-page);
+  color: var(--color-text);
+  word-break: auto-phrase;
+}
