@@ -72,6 +72,10 @@ describe('application inquiry service release states', () => {
     { path: '/settings/bot' },
     { path: '/settings/web' },
     { path: '/settings/phone' },
+    { path: '/inquiries/inquiry-1' },
+    { path: '/users/user-1' },
+    { path: '/roles/new' },
+    { path: '/knowledge/new' },
   ])('sends $path to the account screen in the unreleased state', async ({ path }) => {
     vi.stubGlobal('fetch', stubFetch('unreleased'));
     window.history.pushState({}, '', path);
