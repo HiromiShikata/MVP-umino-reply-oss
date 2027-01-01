@@ -58,6 +58,28 @@ const clearNoReplies: ReadonlySet<string> = new Set([
   '困ります',
   'いいえ結構です',
 ]);
+const refusalCues = [
+  '嫌',
+  'しないで',
+  'しないでください',
+  '困',
+  'だめ',
+  'ない',
+  'ません',
+  'じゃ',
+  'でも',
+  '待',
+  '結構',
+  'いや',
+  'いいえ',
+  'いえ',
+  '不要',
+  'やめ',
+  '断',
+  '拒否',
+  '無理',
+  '遠慮',
+];
 
 export const parseYesNo = (text: string): boolean | null => {
   const normalized = text.replace(ignoredInReply, '');
@@ -69,6 +91,13 @@ export const parseYesNo = (text: string): boolean | null => {
     )
   )
     return false;
+  const yesPrefix = [...yesWords, 'お願いします', '大丈夫です', 'いいです'].find((word) => normalized.startsWith(word));
+  if (
+    yesPrefix !== undefined &&
+    !normalized.startsWith('ええと') &&
+    !refusalCues.some((cue) => normalized.slice(yesPrefix.length).includes(cue))
+  )
+    return true;
   return null;
 };
 
