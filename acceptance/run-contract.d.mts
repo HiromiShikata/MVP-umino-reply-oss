@@ -1,4 +1,4 @@
-export declare const speedResult: (p90: number) => { readonly status: 'PASS' | 'FAIL'; readonly detail: string };
+export declare const speedResult: (p90: number) => { readonly status: 'NOT RUN' | 'FAIL'; readonly detail: string };
 export declare const answerFailureCount: (input: {
   readonly logFailures: number;
   readonly storedFailuresBefore: number;

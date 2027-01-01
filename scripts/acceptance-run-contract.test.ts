@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 describe('acceptance runner contract decisions', () => {
-  it('fails speed when product-owned p90 exceeds two seconds and reports the released-AI limitation', async () => {
+  it('never passes speed on the stand-in run: within budget is NOT RUN, over budget fails', async () => {
     const { speedResult } = await import('../acceptance/run-contract.mjs');
     expect(speedResult(2000)).toEqual({
-      status: 'PASS',
+      status: 'NOT RUN',
       detail:
         "product's own time: web first characters p90=2000 ms of 2000 ms; the AI's answer time is reported by item speed-ai-answer; not judged: the 2 s end to end needs the released product's AI; the phone reply delay is measured by item phone",
     });
