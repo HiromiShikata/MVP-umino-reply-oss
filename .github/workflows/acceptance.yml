@@ -30,6 +30,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 7
     container: mcr.microsoft.com/playwright:v1.66.1-noble
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
@@ -64,6 +67,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -84,13 +88,13 @@ jobs:
           fi
           npm run acceptance -- "${args[@]}" > "$RUNNER_TEMP/acceptance-run.log" 2>&1
           status=$?
-          grep -E '^(RUN DIRECTORY|ITEM |SLOWEST:|RESULT:)' "$RUNNER_TEMP/acceptance-run.log" || true
+          grep -E '^(RUN DIRECTORY|ITEM |SLOWEST:|RESULT:|forbidden-word hit: )' "$RUNNER_TEMP/acceptance-run.log" || true
           exit "$status"
       - name: Add acceptance summary
         if: always()
         run: |
           if [ -f "$RUNNER_TEMP/acceptance-run.log" ]; then
-            grep -E '^(ITEM |RESULT:)' "$RUNNER_TEMP/acceptance-run.log" >> "$GITHUB_STEP_SUMMARY" || true
+            grep -E '^(ITEM |RESULT:|forbidden-word hit: )' "$RUNNER_TEMP/acceptance-run.log" >> "$GITHUB_STEP_SUMMARY" || true
           else
             printf '%s\n' 'RESULT: acceptance runner did not start' >> "$GITHUB_STEP_SUMMARY"
           fi

@@ -52,8 +52,9 @@ export const scanR2Objects = (
   }
   if (blobs.length > 0 && objectCount === 0) throw new Error('R2 blobs exist but no stored object key could be read');
   for (const blob of blobs) {
-    if (statSync(blob).isFile() && containsWord(readFileSync(blob).toString('utf8'), words))
-      hits.push(`${blob}:content`);
+    if (statSync(blob).isFile()) {
+      if (containsWord(readFileSync(blob).toString('utf8'), words)) hits.push(`${blob}:content`);
+    }
   }
   return { objectCount, hits };
 };

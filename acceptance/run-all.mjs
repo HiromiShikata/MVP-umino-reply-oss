@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import { execFileSync, spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
 import {
   closeSync,
   existsSync,
@@ -51,8 +50,21 @@ if (forbiddenWords !== undefined && (!existsSync(forbiddenWords) || !statSync(fo
   console.error('--forbidden-words <path> must be an existing file');
   process.exit(2);
 }
-const { trialQuestions, phoneSimulator } = resolveInputs(options, acceptanceRoot);
-let canaryFile = resolveInputs(options, acceptanceRoot).canaryFile;
+const forbiddenWordValues =
+  forbiddenWords === undefined ? [] : readFileSync(forbiddenWords, 'utf8').split(/\r?\n/).filter(Boolean);
+const redactForbiddenOutput = (output) =>
+  output
+    .split(/(\r?\n)/)
+    .map((part) =>
+      part.startsWith('forbidden-word hit: ')
+        ? part
+        : forbiddenWordValues.reduce(
+            (value, word) => value.replace(new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '[redacted]'),
+            part,
+          ),
+    )
+    .join('');
+const { trialQuestions, phoneSimulator, canaryFile } = resolveInputs(options, acceptanceRoot);
 const onlyNames = options.get('only')?.split(',');
 const usePhone = onlyNames === undefined || onlyNames.some((name) => name === 'phone' || name === 'consent');
 const project = options.get('project');
@@ -67,7 +79,7 @@ if (shard !== undefined && !/^\d+\/\d+$/.test(shard)) {
   console.error('--shard must be in the form <i>/<n>');
   process.exit(2);
 }
-const aiGate = aiBaseUrl === undefined ? undefined : await startAiGate({ forwardBaseUrl: aiBaseUrl });
+const aiGate = await startAiGate({ forwardBaseUrl: aiBaseUrl ?? 'http://127.0.0.1:9' });
 
 const requestedPort = options.get('port') ?? process.env.ACCEPTANCE_PORT;
 if (requestedPort !== undefined && (!Number.isInteger(Number(requestedPort)) || Number(requestedPort) <= 0)) {
@@ -107,13 +119,6 @@ const webkitProxyPort = await freePort();
 const webkitBaseURL = `https://localhost:${webkitProxyPort}`;
 
 const dataDirectory = mkdtempSync(join(tmpdir(), 'sample-kobo-acceptance-'));
-if (canaryFile === undefined) {
-  canaryFile = join(dataDirectory, 'canary.json');
-  writeFileSync(
-    canaryFile,
-    JSON.stringify([`SAMPLE-CANARY-${randomUUID()}`, `SAMPLE-CANARY-${randomUUID()}`, `SAMPLE-CANARY-${randomUUID()}`]),
-  );
-}
 const persistDirectory = join(dataDirectory, 'wrangler');
 const screenshotDirectory = join(dataDirectory, 'screenshots');
 const logDirectory = join(dataDirectory, 'logs');
@@ -234,7 +239,9 @@ const startKept = (name, command, args, cwd, extraEnvironment) => {
 };
 
 let setupFailure;
+let setupStep;
 const runStep = (name, command, args) => {
+  setupStep = name;
   console.log(`STEP ${name}`);
   try {
     const output = execFileSync(command, args, {
@@ -249,6 +256,41 @@ const runStep = (name, command, args) => {
     writeFileSync(join(logDirectory, `${name}.step.log`), output);
     throw error;
   }
+};
+
+const repositoryFrames = (error) => {
+  const stack = error instanceof Error ? (error.stack ?? '') : '';
+  const frames = [];
+  for (const raw of stack.split('\n')) {
+    const match = /(?:file:\/\/)?([^()\s]+):(\d+)(?::\d+)?/.exec(raw);
+    if (!match) continue;
+    let file;
+    try {
+      file = match[1].startsWith('file://') ? fileURLToPath(match[1]) : resolve(match[1]);
+    } catch {
+      continue;
+    }
+    if (file.startsWith(`${repoRoot}/`)) frames.push(`${file.slice(repoRoot.length + 1)}:${match[2]}`);
+  }
+  return [...new Set(frames)];
+};
+
+const failureStatus = (error) => {
+  const details = [];
+  if (error && typeof error.status === 'number') details.push(`status=${error.status}`);
+  if (error && typeof error.signal === 'string') details.push(`signal=${error.signal}`);
+  if (error && typeof error.code === 'number') details.push(`status=${error.code}`);
+  return details.join(' ');
+};
+
+const reportFailure = (kind, step, error, record) => {
+  const status = record?.exit
+    ? `status=${record.exit.code ?? 'none'}${record.exit.signal ? ` signal=${record.exit.signal}` : ''}`
+    : failureStatus(error);
+  const frames = repositoryFrames(error);
+  console.error(
+    `${kind} failure: step=${step}${status ? ` ${status}` : ''}${frames.length ? ` frames=${frames.join(',')}` : ''}`,
+  );
 };
 
 const plantCanaries = () => {
@@ -514,7 +556,9 @@ try {
     '--persist-to',
     persistDirectory,
   ]);
-  if (canaryFile) plantCanaries();
+  setupStep = 'plant local canaries';
+  plantCanaries();
+  setupStep = 'plant local isolation rows';
   plantIsolationRows();
   if (usePhone && phoneSimulator) {
     try {
@@ -535,10 +579,11 @@ try {
       phoneStandInRecord = started.record;
       await waitForPort(fakeRealtimePort, 60_000);
     } catch (error) {
-      phoneSetupFailure = error instanceof Error ? error.message : String(error);
-      console.error('phone stand-in did not start; see the run directory log');
+      phoneSetupFailure = true;
+      reportFailure('phone stand-in', 'start phone stand-in', error, phoneStandInRecord);
     }
   }
+  setupStep = 'start product server';
   const serverArguments = [
     'dev',
     '--port',
@@ -561,8 +606,8 @@ try {
   );
   await waitForPort(webkitProxyPort, 60_000);
 } catch (error) {
-  setupFailure = error instanceof Error ? error.message : String(error);
-  console.error('setup failed; see the run directory log');
+  setupFailure = true;
+  reportFailure('setup', setupStep ?? 'start product server', error, serverRecord);
 }
 
 const environment = {
@@ -603,8 +648,8 @@ if (!setupFailure && recordsNeeded) {
       `WALK RECORDS inquiry=${records.inquiryId} call=${usePhone && phoneSimulator ? 'created' : 'not-requested'} knowledge=${records.knowledgeDocumentId} organization=${records.organizationId}`,
     );
   } catch (error) {
-    walkFailure = error instanceof Error ? error.message : String(error);
-    console.error('walk records failed; see the run directory log');
+    walkFailure = true;
+    reportFailure('walk records', 'walk records', error);
   }
 }
 
@@ -715,7 +760,9 @@ const runItem = (item) =>
     child.stderr.on('data', (chunk) => chunks.push(chunk));
     child.on('close', (code) => {
       children.delete(child);
-      writeFileSync(log, Buffer.concat(chunks).toString());
+      const itemLog = redactForbiddenOutput(Buffer.concat(chunks).toString());
+      writeFileSync(log, itemLog);
+      for (const line of itemLog.split(/\r?\n/)) if (line.startsWith('forbidden-word hit: ')) console.log(line);
       const serverLogAfter = serverLog();
       done({
         item,

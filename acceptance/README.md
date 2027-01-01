@@ -7,8 +7,7 @@ npm run acceptance -- [--forbidden-words <path>] [--ai-base-url http://127.0.0.1
 ```
 
 The default trial question file is `trial/questions.json`. The phone simulator defaults to the module in this
-directory. A canary file is optional; when it is omitted, the runner creates fictional values in its temporary run
-directory. The default canary file contains fictional values and can be overridden with `--canary`. The forbidden-word file is optional. If supplied, it must be an existing file. The AI base URL is optional
+directory. The default canary file is `acceptance/inputs/canary.json` and can be overridden with `--canary`. The forbidden-word file is optional. If supplied, it must be an existing file. The AI base URL is optional
 and, when supplied, must use `127.0.0.1` or `localhost`. Invalid paths or non-local AI URLs exit with status 2.
 
 The runner builds the web product, applies local migrations, seeds a temporary database, starts a local Worker, and

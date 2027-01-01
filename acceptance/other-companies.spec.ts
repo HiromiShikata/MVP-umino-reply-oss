@@ -4,45 +4,59 @@ import { createServer, type Server } from 'node:http';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { expect, test } from '@playwright/test';
+import { addedLinesOfDiff, scanLines } from '../scripts/check-forbidden-words';
 import { crawlFromStart, uiSignIn } from './crawl';
 import { withDatabaseSnapshot } from './database-snapshot.mjs';
+import { forbiddenHitLine } from './forbidden-report.mjs';
 import { r2BucketDirectories, scanR2Objects } from './forbidden-storage';
 import { markNotRun, requiredEnvironment, seedAccount } from './helpers';
 
-const escapeForRegex = (word: string): string => word.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
-
-const historyHits = (repository: string, word: string): Array<{ commit: string; path: string }> => {
+const historyHits = (repository: string, words: readonly string[]): string[] => {
   const output = execFileSync(
     'git',
-    ['log', '--all', '--regexp-ignore-case', '-G', escapeForRegex(word), '--name-only', '--format=@@%H'],
+    [
+      'log',
+      '--all',
+      '--format=%x1e%H%n%B%x1f',
+      '--patch',
+      '--unified=0',
+      '--no-color',
+      '--no-ext-diff',
+      '--full-history',
+    ],
     { cwd: repository, encoding: 'utf8', maxBuffer: 1024 * 1024 * 1024 },
   );
-  const hits: Array<{ commit: string; path: string }> = [];
-  let commit = '';
-  for (const line of output.split('\n')) {
-    if (line.startsWith('@@')) commit = line.slice(2);
-    else if (line.trim() && commit) hits.push({ commit, path: line.trim() });
+  const hits = [];
+  for (const record of output.split('\u001e')) {
+    const patchStart = record.indexOf('\u001f');
+    if (patchStart === -1) continue;
+    const commit = record.slice(0, patchStart).split('\n', 1)[0].trim().slice(0, 12);
+    const lines = addedLinesOfDiff(record.slice(patchStart + 1));
+    for (const hit of scanLines(lines, words)) {
+      const match = /^(.*) line (\d+)$/.exec(hit.location);
+      if (match) hits.push(forbiddenHitLine(`commit ${commit} ${match[1]}`, Number(match[2]), words));
+    }
   }
   return hits;
 };
 
-const storedHits = (directories: readonly string[], wordsFile: string): string[] =>
+const storedHits = (directories: readonly string[], wordsFile: string, words: readonly string[]): string[] =>
   directories.flatMap((directory) => {
     try {
-      return execFileSync('grep', ['-r', '-H', '-a', '-i', '-c', '-F', '-f', wordsFile, directory], {
+      return execFileSync('grep', ['-r', '-H', '-a', '-i', '-n', '-F', '-f', wordsFile, directory], {
         encoding: 'utf8',
         maxBuffer: 1024 * 1024 * 256,
       })
         .split('\n')
-        .filter((line) => /:[1-9][0-9]*$/.test(line));
+        .flatMap((line) => {
+          const match = /^(.*):(\d+):/.exec(line);
+          return match ? [forbiddenHitLine(match[1], Number(match[2]), words)] : [];
+        });
     } catch (error) {
       if ((error as { status?: number }).status === 1) return [];
-      throw error;
+      throw new Error('stored-file scan failed');
     }
   });
-
-const countIn = (text: string, words: readonly string[]): number =>
-  words.reduce((total, word) => total + text.toLocaleLowerCase().split(word.toLocaleLowerCase()).length - 1, 0);
 
 const forbiddenWords = (): string[] => {
   const words = readFileSync(requiredEnvironment('ACCEPTANCE_FORBIDDEN_WORDS_FILE'), 'utf8')
@@ -57,11 +71,10 @@ const repositoryRoot = (): string => process.env.ACCEPTANCE_REPO_DIR ?? process.
 
 test('forbidden words are absent from the whole history of every branch', async () => {
   const words = forbiddenWords();
-  const hits = words.flatMap((word) => historyHits(repositoryRoot(), word));
-  const uniqueHits = [...new Map(hits.map((hit) => [`${hit.commit}:${hit.path}`, hit])).values()];
-  for (const hit of uniqueHits) console.log(`forbidden-word hit: file=${hit.path} commit=${hit.commit}`);
-  console.log(`forbidden-word history: words=${words.length} hits=${uniqueHits.length}`);
-  expect(uniqueHits.length).toBe(0);
+  const hits = [...new Set(historyHits(repositoryRoot(), words))];
+  for (const hit of hits) console.log(hit);
+  console.log(`forbidden-word history: words=${words.length} hits=${hits.length}`);
+  expect(hits.length).toBe(0);
 });
 
 const sqliteFilesUnder = (directory: string): string[] => {
@@ -85,26 +98,25 @@ const containsWord = (text: string, words: readonly string[]): boolean => {
   return words.some((word) => lowered.includes(word.toLocaleLowerCase()));
 };
 
-const storeHits = (
-  persistDirectory: string,
-  words: readonly string[],
-): { cells: number; names: number; tables: number } => {
-  const counts = { cells: 0, names: 0, tables: 0 };
+const storeHits = (persistDirectory: string, words: readonly string[]): { hits: string[]; tables: number } => {
+  const hits: string[] = [];
+  let tables = 0;
   sqliteFilesUnder(persistDirectory).forEach((file) => {
     withDatabaseSnapshot(file, (copy) => {
       const database = new DatabaseSync(copy, { readOnly: true });
       try {
-        const tables = database
+        const tableRows = database
           .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
           .all() as Array<{ name: string }>;
-        counts.tables += tables.length;
-        for (const { name } of tables) {
+        tables += tableRows.length;
+        for (const { name } of tableRows) {
           const rows = database.prepare(`SELECT * FROM "${name.replaceAll('"', '""')}"`).all() as Array<
             Record<string, unknown>
           >;
-          for (const row of rows) {
+          for (const [rowIndex, row] of rows.entries()) {
             for (const value of Object.values(row)) {
-              if (typeof value === 'string' && containsWord(value, words)) counts.cells += 1;
+              if (typeof value === 'string' && containsWord(value, words))
+                hits.push(forbiddenHitLine(name, rowIndex + 1, words));
             }
           }
         }
@@ -113,20 +125,19 @@ const storeHits = (
       }
     });
   });
-  counts.names = namesUnder(persistDirectory).filter((name) => containsWord(name, words)).length;
-  return counts;
+  for (const name of namesUnder(persistDirectory))
+    if (containsWord(name, words)) hits.push(forbiddenHitLine(name, 1, words));
+  return { hits, tables };
 };
 
 test('forbidden words are absent from every text column and every object name of the local stores', async () => {
   const words = forbiddenWords();
   const persistDirectory = requiredEnvironment('ACCEPTANCE_LOCAL_DB_DIR');
   const counts = storeHits(persistDirectory, words);
-  console.log(
-    `forbidden-word local stores: words=${words.length} tables=${counts.tables} textCellHits=${counts.cells} objectNameHits=${counts.names}`,
-  );
+  for (const hit of counts.hits) console.log(hit);
+  console.log(`forbidden-word local stores: words=${words.length} tables=${counts.tables} hits=${counts.hits.length}`);
   expect(counts.tables, 'tables read from the local stores').toBeGreaterThan(0);
-  expect(counts.cells, 'text cells that hold a forbidden word').toBe(0);
-  expect(counts.names, 'object or file names that hold a forbidden word').toBe(0);
+  expect(counts.hits.length, 'forbidden words in local stores').toBe(0);
 });
 
 test('forbidden words are absent from stored files', async () => {
@@ -135,10 +146,13 @@ test('forbidden words are absent from stored files', async () => {
   const required = [persistDirectory, join(repositoryRoot(), 'dist'), join(repositoryRoot(), 'wrangler.jsonc')];
   const optional = process.env.ACCEPTANCE_STORED_FILES_DIR ? [process.env.ACCEPTANCE_STORED_FILES_DIR] : [];
   for (const path of required) expect(existsSync(path), `${path} must exist for the stored-file check`).toBe(true);
-  const stored = storedHits([...required, ...optional], requiredEnvironment('ACCEPTANCE_FORBIDDEN_WORDS_FILE'));
+  const stored = storedHits([...required, ...optional], requiredEnvironment('ACCEPTANCE_FORBIDDEN_WORDS_FILE'), words);
   const r2 = scanR2Objects(r2BucketDirectories(persistDirectory), words);
-  for (const line of stored) console.log(`forbidden-word stored file: ${line}`);
-  for (const line of r2.hits) console.log(`forbidden-word R2 object: ${line}`);
+  for (const line of stored) console.log(line);
+  for (const line of r2.hits) {
+    const marker = line.endsWith(':key') ? ':key' : ':content';
+    console.log(forbiddenHitLine(line.slice(0, -marker.length), 1, words));
+  }
   console.log(`forbidden-word stored: words=${words.length} files=${stored.length} R2Objects=${r2.objectCount}`);
   expect(stored.length, 'forbidden words in stored files').toBe(0);
   expect(r2.hits, 'forbidden words in R2 object keys or blobs').toEqual([]);
@@ -153,11 +167,17 @@ const renderedCheck = (role: 'owner' | 'superAdmin', baseName: string): void => 
     const hits: string[] = [];
     await uiSignIn(page, await seedAccount(role));
     const result = await crawlFromStart(page, 200, async (path) => {
-      const count = countIn(await page.locator('body').innerText(), words);
-      console.log(`forbidden-word rendered ${path}: hits=${count}`);
-      if (count > 0) hits.push(path);
+      const bodyLines = (await page.locator('body').innerText()).split(/\r?\n/);
+      const lines = bodyLines.map((text, index) => ({ location: `${path}:${index + 1}`, text }));
+      for (const hit of scanLines(lines, words)) {
+        const match = /^(.*):(\d+)$/.exec(hit.location);
+        if (match) hits.push(forbiddenHitLine(match[1], Number(match[2]), words));
+      }
+      for (const hit of new Set(hits)) console.log(hit);
     });
-    console.log(`forbidden-word rendered screens: role=${role} reached=${result.reachedPatterns.size}`);
+    console.log(
+      `forbidden-word rendered screens: role=${role} reached=${result.reachedPatterns.size} hits=${hits.length}`,
+    );
     expect(result.reachedPatterns.size, 'screens reached by pressing').toBeGreaterThan(0);
     expect(hits, 'screens showing a forbidden word').toEqual([]);
   });
@@ -168,11 +188,20 @@ renderedCheck('superAdmin', 'super administrator');
 
 test('forbidden words are absent from the sign-in and visitor screens', async ({ page }) => {
   const words = forbiddenWords();
+  const reportBodyHits = async (screen: string, body: string): Promise<string[]> => {
+    const lines = body.split(/\r?\n/).map((text, index) => ({ location: `${screen}:${index + 1}`, text }));
+    return scanLines(lines, words).flatMap((hit) => {
+      const match = /^(.*):(\d+)$/.exec(hit.location);
+      return match ? [forbiddenHitLine(match[1], Number(match[2]), words)] : [];
+    });
+  };
   let server: Server | undefined;
   let restore: (() => Promise<void>) | undefined;
   try {
     await page.goto('/');
-    expect(countIn(await page.locator('body').innerText(), words)).toBe(0);
+    const signInHits = await reportBodyHits('/', await page.locator('body').innerText());
+    for (const hit of signInHits) console.log(hit);
+    expect(signInHits).toEqual([]);
     await uiSignIn(page, await seedAccount('owner'));
     await page.locator('a[href="/settings/tenant"]').first().click();
     await page.waitForURL(/\/settings\/tenant$/);
@@ -224,7 +253,9 @@ test('forbidden words are absent from the sign-in and visitor screens', async ({
         { cause: error },
       );
     }
-    expect(countIn(await visitorFrame.locator('body').innerText(), words)).toBe(0);
+    const visitorHits = await reportBodyHits(`/w/${siteCode}`, await visitorFrame.locator('body').innerText());
+    for (const hit of visitorHits) console.log(hit);
+    expect(visitorHits).toEqual([]);
     await embedPage.close();
   } finally {
     await restore?.();
