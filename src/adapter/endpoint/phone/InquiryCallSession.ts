@@ -63,6 +63,12 @@ export const parseYesNo = (text: string): boolean | null => {
   const normalized = text.replace(ignoredInReply, '');
   if (clearYesReplies.has(normalized)) return true;
   if (clearNoReplies.has(normalized)) return false;
+  if (
+    [...clearNoReplies].some(
+      (word) => normalized.startsWith(word) && !yesPhrases.some((phrase) => normalized.endsWith(phrase)),
+    )
+  )
+    return false;
   return null;
 };
 
