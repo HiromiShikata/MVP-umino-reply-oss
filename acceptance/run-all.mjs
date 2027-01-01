@@ -347,25 +347,6 @@ const plantViewableInquiry = (inquiryId, organizationId) => {
   ]);
 };
 
-const plantWalkCallWithoutPhone = (inquiryId) => {
-  const planted = join(dataDirectory, 'plant-walk-call.sql');
-  const id = inquiryId.replaceAll("'", "''");
-  writeFileSync(
-    planted,
-    `INSERT OR REPLACE INTO inquiry_calls (id, inquiry_id, started_at, ended_at, recording_consent, transcript_consent, recording_storage_key) VALUES ('walk-call-without-phone', '${id}', '2026-12-29T00:00:00Z', NULL, 0, 0, NULL);\n`,
-  );
-  runStep('plant a call record for the call detail screen in seed database', wranglerBinary, [
-    'd1',
-    'execute',
-    DATABASE,
-    '--local',
-    '--persist-to',
-    persistDirectory,
-    '--file',
-    planted,
-  ]);
-};
-
 const plantIsolationRows = () => {
   const schemaOutput = execFileSync(
     wranglerBinary,
@@ -663,7 +644,6 @@ if (!setupFailure && recordsNeeded) {
       fakeRealtimeLog,
     });
     plantViewableInquiry(records.inquiryId, records.hiddenOrganizationId);
-    if (!(usePhone && phoneSimulator)) plantWalkCallWithoutPhone(records.inquiryId);
     console.log(
       `WALK RECORDS inquiry=${records.inquiryId} call=${usePhone && phoneSimulator ? 'created' : 'not-requested'} knowledge=${records.knowledgeDocumentId} organization=${records.organizationId}`,
     );
