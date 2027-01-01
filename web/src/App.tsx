@@ -11,7 +11,6 @@ import { InvitationPage } from './invitation';
 import { KnowledgePage } from './knowledge';
 import { KnowledgeEditPage } from './knowledge-edit';
 import { LoginPage } from './login';
-import { NotYetPage } from './not-yet';
 import { OrganizationsPage } from './organizations';
 import { OrganizationsImportPage } from './organizations-import';
 import { RoleNewPage } from './role-new';
@@ -65,16 +64,20 @@ const ReleasedRoutes = () => (
 const UnreleasedRoutes = () => (
   <Routes>
     <Route path="/login" element={<LoginPage />} />
-    <Route element={<AppShell tenantAdministrationEnabled={false} restrictSuperAdminTenantScreens={false} />}>
+    <Route
+      element={
+        <AppShell tenantAdministrationEnabled={false} restrictSuperAdminTenantScreens={false} showNavigation={false} />
+      }
+    >
       <Route path="/account" element={<AccountPage />} />
-      <Route path="/inquiries" element={<NotYetPage />} />
-      <Route path="/calls" element={<NotYetPage />} />
-      <Route path="/knowledge" element={<NotYetPage />} />
-      <Route path="/users" element={<NotYetPage />} />
-      <Route path="/organizations" element={<NotYetPage />} />
-      <Route path="/roles" element={<NotYetPage />} />
-      <Route path="/audit-logs" element={<NotYetPage />} />
-      <Route path="/settings/*" element={<NotYetPage />} />
+      <Route path="/inquiries" element={<Navigate to="/account" replace />} />
+      <Route path="/calls" element={<Navigate to="/account" replace />} />
+      <Route path="/knowledge" element={<Navigate to="/account" replace />} />
+      <Route path="/users" element={<Navigate to="/account" replace />} />
+      <Route path="/organizations" element={<Navigate to="/account" replace />} />
+      <Route path="/roles" element={<Navigate to="/account" replace />} />
+      <Route path="/audit-logs" element={<Navigate to="/account" replace />} />
+      <Route path="/settings/*" element={<Navigate to="/account" replace />} />
     </Route>
     <Route path="*" element={<Navigate to="/login" replace />} />
   </Routes>
