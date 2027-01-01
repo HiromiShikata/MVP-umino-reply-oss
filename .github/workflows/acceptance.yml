@@ -48,8 +48,14 @@ jobs:
           - name: screens-chromium
             only: screens
             project: chromium
-          - name: ui-basics
-            only: navigation,empty-state,dead-controls,press,screens-21-24
+          - name: ui-navigation
+            only: navigation,empty-state
+            project: chromium
+          - name: ui-controls-press
+            only: dead-controls,press
+            project: chromium
+          - name: ui-screens-21-24
+            only: screens-21-24
             project: chromium
           - name: records-and-access
             only: isolation,permissions,viewable,consent,audit-log
@@ -89,6 +95,13 @@ jobs:
           npm run acceptance -- "${args[@]}" > "$RUNNER_TEMP/acceptance-run.log" 2>&1
           status=$?
           grep -E '^(RUN DIRECTORY|ITEM |SLOWEST:|RESULT:|forbidden-word hit: )' "$RUNNER_TEMP/acceptance-run.log" || true
+          if [ -n "${FORBIDDEN_WORDS:-}" ] && [ -s "$RUNNER_TEMP/forbidden-words.txt" ]; then
+            grep -oE 'log=[^ ]+' "$RUNNER_TEMP/acceptance-run.log" | sed 's/^log=//' | sort -u | while read -r log; do
+              [ -f "$log" ] || continue
+              echo "--- diagnostic tail of $(basename "$log"), lines without any forbidden word"
+              tail -n 300 "$log" | grep -v -i -F -f "$RUNNER_TEMP/forbidden-words.txt" | cut -c1-400 | tail -n 80 || true
+            done
+          fi
           exit "$status"
       - name: Add acceptance summary
         if: always()
