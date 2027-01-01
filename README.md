@@ -10,7 +10,7 @@ described below.
 ## Requirements
 
 - Node.js 22.18 or later (`engines` in `package.json`) and npm.
-- For deployment: a Cloudflare account with Workers, D1, R2 and (for mail) Email Service.
+- For deployment: a Cloudflare account with Workers, D1, R2, Durable Objects and (for mail) Email Service.
 - For the web answers: an API key of an OpenAI-compatible Responses API service. It is optional for local development.
 
 ## Stack
@@ -19,10 +19,11 @@ described below.
 - Hono for routing, zod for request validation, Web Crypto for password hashing and session tokens.
 - React, Vite and Tailwind CSS for the web app, served by the same Worker. The shared components in
   `web/src/components/ui` are shadcn/ui components (added with its CLI, see `components.json`) mapped to
-  the navy tokens of `web/src/app.css`. Files are named in PascalCase.
-- The top-level configuration in `wrangler.jsonc` has no `PUBLIC_BASE_URL`. `npm run dev:local` passes the local URL
-  with `--var`. A `wrangler dev` command started by hand needs the same setting in `.dev.vars` (see below).
-  Without `--env production`, every request on a public host is rejected.
+  the color tokens of `web/src/app.css`. Files are named in PascalCase.
+- The top-level configuration in `wrangler.jsonc` has no `PUBLIC_BASE_URL`; only `env.production` sets it. `npm run dev:local`
+  passes the local URL with `--var`. A `wrangler dev` command started by hand needs the same setting in `.dev.vars` (see below).
+  When the inquiry service is `released`, a `/api/` request on a host other than `localhost` fails unless the Worker has
+  the `EMAIL` binding, which only `env.production` declares.
 - `INQUIRY_SERVICE_STATE` controls the inquiry feature release. It is `released` for local development (set by
   `npm run dev:local`) and `unreleased` in the Wrangler defaults and the production environment.
 
@@ -41,14 +42,14 @@ The seed data is a sample organization and its roles, not real customer data.
 The seed creates three accounts: a SuperAdmin, an Owner of the tenant, and a staff member with the
 inquiry-handling permission only. The email addresses are in `scripts/seed-local.ts`. Their generated
 passwords are written to `.local/seed-accounts.json`, which is git-ignored and created with mode 600.
-Pass `--persist-to <dir>` to `seed-local.ts` to persist the local D1 database in that directory.
+Pass `--local --persist-to <dir>` to `seed-local.ts` to persist the local D1 database in that directory; the script refuses to run without `--local`.
 
 ## Web answers (local)
 
 The visitor widget answers questions with a Responses-API-compatible service. Put `OPENAI_API_KEY` and
 `ANSWER_MODEL` in `.dev.vars` (git-ignored). `OPENAI_BASE_URL` is also read from `.dev.vars`; it must be
 the service base URL without `/v1` (the default is `https://api.openai.com`). `PUBLIC_BASE_URL` is required and is the
-public URL used in staff handoff mail. Without the OpenAI settings the widget hands every question off to staff.
+public URL used in staff handoff mail. Without `OPENAI_API_KEY`, each AI call fails and the question is handed off to staff.
 
 The widget data is kept in a separate local state directory, `.local/wrangler-state`, so apply the migrations there, seed
 it, and start the Worker on that directory:
@@ -85,8 +86,9 @@ then answers 501. Implementing it means writing a handler and setting `implement
 
 Every mail is recorded in the D1 table `mail_outbox` (`D1OutboxMailPort`). The Worker sends it through a `send_email`
 binding named `EMAIL` (`CloudflareEmailMailPort`), with the sender address from the `MAIL_FROM` variable, when `INQUIRY_SERVICE_STATE`
-is `released`. Sending from a public host then requires the `EMAIL` binding and `PUBLIC_BASE_URL`. The sending domain must be
-onboarded to Cloudflare Email Service, and sending to outside recipients requires a Workers Paid plan. Queued notices and
+is `released`. Sending from a public host then requires the `EMAIL` binding and `PUBLIC_BASE_URL`. Set up the sending domain
+in Cloudflare Email Service first, as described in [Set up your domain](https://developers.cloudflare.com/email-service/get-started/send-emails/).
+The domain's DNS must be on Cloudflare. Sending to any recipient other than the verified destination addresses of your account requires the Workers Paid plan. Queued notices and
 replies are delivered by the every-minute cron trigger declared in `wrangler.jsonc`.
 
 The inquiry features (the phone route, the web answers, and the mail delivery cron) run only when `INQUIRY_SERVICE_STATE`
@@ -95,8 +97,9 @@ shipped does not run them until you change that setting.
 
 ## Deploy to your own Cloudflare account
 
-The production environment is `env.production` in `wrangler.jsonc`. Replace the placeholder values there with your own
-resources before deploying. Nothing in this section is run automatically by the repository.
+The production environment is `env.production` in `wrangler.jsonc`. Its committed `PUBLIC_BASE_URL` and `MAIL_FROM` values
+belong to the sample service, so replace them before deploying. The `DB` binding in `env.production` has no `database_id`.
+Nothing in this section runs automatically: the repository has only the CI workflow in `.github/workflows/ci.yml`, not a deploy workflow.
 
 1. Create the D1 database and the R2 bucket that the production environment binds:
 
@@ -105,24 +108,31 @@ resources before deploying. Nothing in this section is run automatically by the 
    npx wrangler r2 bucket create sample-kobo-reply-recordings
    ```
 
-2. Put the `database_id` printed by the first command into the `DB` binding of `env.production`. The
+2. Add the `database_id` printed by the first command to the `DB` binding of `env.production`. The
    `scripts/check-deploy-config.ts` check refuses to pass while the database ID is missing or remains the all-zero
    placeholder.
-3. Keep the committed `PUBLIC_BASE_URL` value as the public origin of your Worker. Set `MAIL_FROM` in `env.production`
-   to an address on a domain you onboard to Cloudflare Email Service and, if you enable the inquiry features, set
-   `INQUIRY_SERVICE_STATE` to `released`.
-4. Store the secrets the production environment needs with `wrangler secret put`, for example `OPENAI_API_KEY` when the
-   phone and web answer features are used.
-5. Apply the migrations to the remote database, build the web app, and deploy the production environment:
+3. In `env.production`, replace the committed `PUBLIC_BASE_URL` with the HTTPS origin of your own Worker, and replace
+   `MAIL_FROM` with an address on a domain you onboard to Cloudflare Email Service. If you enable the inquiry features,
+   set `INQUIRY_SERVICE_STATE` to `released`.
+4. Store the secrets with `wrangler secret put --env production`:
+   - `OPERATOR_ERROR_MAIL_TO`, the address that receives operator error mail. The deploy check requires it, and the Worker sends operator error mail to it.
+   - `OPENAI_API_KEY`, when the web and phone answer features are used.
+   - `TWILIO_AUTH_TOKEN`, when the phone route is used.
+
+   `GOOGLE_CLIENT_ID` (Google sign-in) is optional and is read as a variable; add it to `env.production` if you use it.
+5. Export `OPERATOR_ERROR_MAIL_TO` in the shell, because the check reads it from the environment and not from
+   `wrangler.jsonc`. Then apply the migrations to the remote database, build the web app, and deploy the production environment:
 
    ```sh
+   export OPERATOR_ERROR_MAIL_TO=<address>
    npx tsx scripts/check-deploy-config.ts
    npx wrangler d1 migrations apply sample-kobo-reply --env production --remote
    npx vite build
    npx wrangler deploy --env production
    ```
 
-Before running step 5 against your account, check the Worker's bundle without deploying it:
+Before running step 5 against your account, check the Worker's bundle without uploading it (`--dry-run` compiles the
+project and runs the checks without uploading the Worker, according to `wrangler deploy --help`):
 
 ```sh
 npx vite build
@@ -140,7 +150,8 @@ npx tsx scripts/seed-production.ts --target local --superadmin-email <address> -
   --web-origin <origin> [--persist-to <directory>]
 ```
 
-Before using `--target production`, set `env.production.vars.INQUIRY_SERVICE_STATE` in `wrangler.jsonc` to `released`.
+The seed writes the repository's sample tenant data for both targets; review and replace that sample data before using
+`--target production`. Before using `--target production`, set `env.production.vars.INQUIRY_SERVICE_STATE` in `wrangler.jsonc` to `released`.
 
 ```sh
 npm run typecheck   # type check for the server and the web app
@@ -155,7 +166,8 @@ Run `npx vite build` once, then `npm run e2e`. The harness in `e2e/` starts the
 product twice, once with the inquiry feature released and once unreleased, and each start must answer within 120 seconds.
 It uses ports 8941 and 8942 (`E2E_RELEASED_PORT` and `E2E_UNRELEASED_PORT` change them). It needs a Chromium:
 `npx playwright install chromium` downloads one on the platforms the pinned Playwright version supports. On other
-platforms (for example Ubuntu 26.04) set `E2E_CHROMIUM_PATH` to an installed Chrome or Chromium:
+platforms (for example Ubuntu 26.04) set `E2E_CHROMIUM_PATH` to the path of a Chrome or Chromium installed on your own machine.
+In the example below, `/usr/bin/google-chrome` is only an example path; replace it with the path of your own browser:
 
 ```sh
 E2E_CHROMIUM_PATH=/usr/bin/google-chrome npm run e2e
