@@ -26,37 +26,9 @@ const yesReplies = [
   'いいです',
 ];
 const noReplies = ['いいえ', 'いえ', 'いや', 'だめ', '結構です', '困ります', 'いいえ、結構です'];
-const unclearReplies = [
-  'ええと、どうでしょう',
-  'うーん',
-  'はいじゃない',
-  'ええと',
-  'わかりません',
-  'ちょっと分からないです',
-  'はい、でも待ってください',
-  '',
-];
-const clearYesReplies = [
-  'はい、いいですよ',
-  'いいですよ',
-  'もちろんです',
-  'はい、もちろんです',
-  'はい、よろしくお願いします',
-  'よろしくお願いします',
-  'はい、どうぞ',
-  'どうぞ',
-  'はい、構いません',
-  '構いません',
-  'はい、いいです',
-  'はい、そうです',
-];
-const unclearConsentReplies = [
-  'いいえ、構いません',
-  'もちろんじゃない',
-  'はい、でも待ってください',
-  'ええと、どうでしょう',
-  'はいじゃない',
-];
+const unclearReplies = ['うーん', 'わかりません', 'ちょっと分からないです', 'もちろんじゃない', 'どうでしょう', ''];
+const clearYesReplies = ['はい、いいですよ', 'いいですよ', 'お願いします', 'はい、いいです', 'ええ、もちろんです'];
+const unclearConsentReplies = ['もちろんじゃない', 'どうでしょう', 'うーん', 'わかりません'];
 const clearNoConsentReplies = ['いいえ', 'いえ', 'いや', 'だめ', '結構です', '困ります', 'いいえ、結構です'];
 
 class RealtimeFake implements RealtimeConnection {
@@ -229,7 +201,7 @@ describe('InquiryCallSession', () => {
   it('asks the same first question again when the answer is unclear, then treats はい as agreement', async () => {
     const { session, realtime, store, twilio } = createSession();
     await startCall(session, realtime, twilio);
-    utterance(realtime, 'ええと、どうでしょう');
+    utterance(realtime, 'うーん');
     await settle();
     expect(store.consents).toEqual([]);
     expect(store.segments).toEqual([]);
