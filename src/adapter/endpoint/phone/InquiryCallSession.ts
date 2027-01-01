@@ -30,10 +30,14 @@ export const contactThanks = 'ありがとうございます。担当者から�
 
 export const answerGroundingTool = 'answer_grounding';
 
+const negationInReply = /(ない|ません|じゃ|困|でも|待|だめ|結構|いや|いいえ|いえ)/;
+
 export const parseYesNo = (text: string): boolean | null => {
   const normalized = text.trim();
-  if (/^(はい|ええ|うん|お願いします|大丈夫です|いいです)/.test(normalized)) return true;
   if (/^(いいえ|いえ|いや|だめ|結構です|困ります)/.test(normalized)) return false;
+  if (/^(はい|ええ|うん|お願いします|大丈夫です|いいです)/.test(normalized)) {
+    return negationInReply.test(normalized) ? null : true;
+  }
   return null;
 };
 
