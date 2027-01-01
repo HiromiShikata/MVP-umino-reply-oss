@@ -7,6 +7,8 @@ export const RENDERED_DEPLOY_CONFIG_PATH = 'wrangler.production.jsonc';
 export const REQUIRED_DEPLOY_VARIABLES = [
   'WORKER_NAME',
   'PRODUCT_NAME',
+  'COMPANY_NAME',
+  'COMPANY_LOGO_SVG',
   'D1_DATABASE_NAME',
   'D1_DATABASE_ID',
   'R2_BUCKET_NAME',

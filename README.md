@@ -120,17 +120,19 @@ npx wrangler r2 bucket create <R2_BUCKET_NAME>
 
 ### Variables of the `production` environment
 
-| Name                    | Meaning                                                                                                            |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `WORKER_NAME`           | Name of the Worker                                                                                                 |
-| `PRODUCT_NAME`          | Name shown on screens, in the page title, in mail and in the widget. Optional; the sample name is used when absent |
-| `PUBLIC_BASE_URL`       | HTTPS origin of the Worker, for example `https://reply.example.com`                                                |
-| `MAIL_FROM`             | Sender address on a domain onboarded to Cloudflare Email Service                                                   |
-| `INQUIRY_SERVICE_STATE` | `released` to enable the inquiry features, `unreleased` otherwise                                                  |
-| `D1_DATABASE_NAME`      | Name of the D1 database                                                                                            |
-| `D1_DATABASE_ID`        | ID of the D1 database printed by `wrangler d1 create`                                                              |
-| `R2_BUCKET_NAME`        | Name of the R2 bucket that keeps call recordings                                                                   |
-| `GOOGLE_CLIENT_ID`      | Required. Google client ID for Google sign-in                                                                      |
+| Name                    | Meaning                                                                                                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `WORKER_NAME`           | Name of the Worker                                                                                                                                           |
+| `PRODUCT_NAME`          | Name shown on screens, in the page title, in mail and in the widget. Optional; the sample name is used when absent                                           |
+| `PUBLIC_BASE_URL`       | HTTPS origin of the Worker, for example `https://reply.example.com`                                                                                          |
+| `MAIL_FROM`             | Sender address on a domain onboarded to Cloudflare Email Service                                                                                             |
+| `INQUIRY_SERVICE_STATE` | `released` to enable the inquiry features, `unreleased` otherwise                                                                                            |
+| `D1_DATABASE_NAME`      | Name of the D1 database                                                                                                                                      |
+| `D1_DATABASE_ID`        | ID of the D1 database printed by `wrangler d1 create`                                                                                                        |
+| `R2_BUCKET_NAME`        | Name of the R2 bucket that keeps call recordings                                                                                                             |
+| `GOOGLE_CLIENT_ID`      | Required. Google client ID for Google sign-in                                                                                                                |
+| `COMPANY_NAME`          | Required. Company name shown on the login and invitation screens, and as their logo text. A local start shows the sample company name                        |
+| `COMPANY_LOGO_SVG`      | Required. Text of the company logo as an SVG file (at most 48 KB). It is shown only as an `<img>` source, never inlined. A local start shows the sample logo |
 
 ### Secrets of the `production` environment
 

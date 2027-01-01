@@ -29,6 +29,8 @@ const base: BaseWranglerConfig = {
 const completeEnvironment = (): Record<string, string> => ({
   WORKER_NAME: 'example-reply',
   PRODUCT_NAME: 'Example Reply',
+  COMPANY_NAME: 'Example Co.',
+  COMPANY_LOGO_SVG: '<svg xmlns="http://www.w3.org/2000/svg"></svg>',
   D1_DATABASE_NAME: 'example-reply',
   D1_DATABASE_ID: '12345678-1234-1234-1234-123456789012',
   R2_BUCKET_NAME: 'example-reply-recordings',
@@ -89,6 +91,12 @@ describe('renderDeployConfig', () => {
       }
     },
   );
+
+  it('stops before any change when the company name or the company logo is missing', () => {
+    const environment = { ...completeEnvironment(), COMPANY_NAME: '', COMPANY_LOGO_SVG: undefined };
+    const result = renderDeployConfig(base, environment);
+    expect(result).toEqual({ ok: false, missing: ['COMPANY_NAME', 'COMPANY_LOGO_SVG'] });
+  });
 
   it('never puts a value into the report of missing names', () => {
     const environment = { ...completeEnvironment(), OPENAI_API_KEY: undefined, PUBLIC_BASE_URL: '' };
