@@ -1,0 +1,96 @@
+name: acceptance
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'web/**'
+      - 'migrations/**'
+      - 'scripts/**'
+      - 'acceptance/**'
+      - 'e2e/**'
+      - 'trial/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'wrangler.jsonc'
+      - 'vite.config.ts'
+      - 'tsconfig*.json'
+      - '.github/workflows/acceptance.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: acceptance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    container: mcr.microsoft.com/playwright:v1.66.1-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: screens-webkit-1
+            only: screens
+            project: webkit-mobile
+            shard: 1/2
+          - name: screens-webkit-2
+            only: screens
+            project: webkit-mobile
+            shard: 2/2
+          - name: screens-chromium
+            only: screens
+            project: chromium
+          - name: ui-basics
+            only: navigation,empty-state,dead-controls,press,screens-21-24
+            project: chromium
+          - name: records-and-access
+            only: isolation,permissions,viewable,consent,audit-log
+          - name: phone-and-rate-limit
+            only: phone,rate-limit
+          - name: ai-checks
+            only: grounding,injection
+          - name: forbidden-word-check
+            only: other-companies
+          - name: speed
+            only: speed
+          - name: released-limitations
+            only: openai-monthly-cap,error-mail,restore-30-days,speed-ai-answer
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Run acceptance item
+        id: acceptance
+        env:
+          FORBIDDEN_WORDS: ${{ secrets.FORBIDDEN_WORDS }}
+        run: |
+          set +e
+          args=(--only "${{ matrix.only }}")
+          if [ -n "${FORBIDDEN_WORDS:-}" ]; then
+            umask 077
+            printf '%s\n' "$FORBIDDEN_WORDS" > "$RUNNER_TEMP/forbidden-words.txt"
+            args+=(--forbidden-words "$RUNNER_TEMP/forbidden-words.txt")
+          fi
+          npm run acceptance -- "${args[@]}" > "$RUNNER_TEMP/acceptance-run.log" 2>&1
+          status=$?
+          grep -E '^(RUN DIRECTORY|ITEM |SLOWEST:|RESULT:)' "$RUNNER_TEMP/acceptance-run.log" || true
+          exit "$status"
+      - name: Add acceptance summary
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/acceptance-run.log" ]; then
+            grep -E '^(ITEM |RESULT:)' "$RUNNER_TEMP/acceptance-run.log" >> "$GITHUB_STEP_SUMMARY" || true
+          else
+            printf '%s\n' 'RESULT: acceptance runner did not start' >> "$GITHUB_STEP_SUMMARY"
+          fi

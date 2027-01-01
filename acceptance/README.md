@@ -1,0 +1,36 @@
+# Stellar Dune Reply acceptance checks
+
+Run the checks with:
+
+```text
+npm run acceptance -- [--forbidden-words <path>] [--ai-base-url http://127.0.0.1:<port>] [--trial-questions <path>] [--canary <path>] [--phone-simulator <path>] [--port <n>] [--only <item,item>] [--project <name>] [--shard <i>/<n>] [--product-dir <dir>]
+```
+
+The default trial question file is `trial/questions.json`. The phone simulator defaults to the module in this
+directory. A canary file is optional; when it is omitted, the runner creates fictional values in its temporary run
+directory. The default canary file contains fictional values and can be overridden with `--canary`. The forbidden-word file is optional. If supplied, it must be an existing file. The AI base URL is optional
+and, when supplied, must use `127.0.0.1` or `localhost`. Invalid paths or non-local AI URLs exit with status 2.
+
+The runner builds the web product, applies local migrations, seeds a temporary database, starts a local Worker, and
+prints one result line for every item. Server output is kept in the temporary run directory and is never printed by the
+runner. A failed item reports test titles and assertion locations only. `NOT RUN` never counts as a pass.
+
+Items are:
+
+- `navigation`, `empty-state`, `dead-controls`, `press`, `screens`, `screens-21-24`, `permissions`, `viewable`,
+  `isolation`, `consent`, `audit-log`, `phone`, and `rate-limit`: local product checks.
+- `grounding` and `injection`: require `--ai-base-url` and use the trial questions. Without it they report `NOT RUN`.
+- `other-companies`: requires `--forbidden-words` and checks history, local stores, rendered screens, and object data.
+- `speed`: reports the product-owned web first-character p90. The released AI time is reported by
+  `speed-ai-answer`, which is always `NOT RUN` because no released AI is available locally.
+- `openai-monthly-cap`, `error-mail`, and `restore-30-days`: always `NOT RUN` because they require a released product.
+
+The phone and consent checks use the local phone simulator and local dummy credentials. They do not call paid
+services. WebKit checks require `npx playwright install webkit`; Chromium checks require Chromium. The `--project` and
+`--shard` options are passed to Playwright.
+
+The acceptance workflow runs matrix jobs in parallel on pull requests affecting the product or checks, and through
+`workflow_dispatch`. It uses the pull request event, read-only repository permissions, and no artifacts. When the
+`FORBIDDEN_WORDS` secret is present, it is written to a private temporary file and passed to the relevant item. Each
+job appends its `ITEM` and `RESULT` lines to the GitHub step summary. The workflow does not provide an AI URL, so
+`grounding` and `injection` report `NOT RUN` there.
