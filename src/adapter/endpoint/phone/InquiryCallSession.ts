@@ -30,14 +30,39 @@ export const contactThanks = 'ありがとうございます。担当者から�
 
 export const answerGroundingTool = 'answer_grounding';
 
-const negationInReply = /(ない|ません|じゃ|困|でも|待|だめ|結構|いや|いいえ|いえ)/;
+const ignoredInReply = /[\s、。，．！!？?…・]/g;
+const yesWords = ['はい', 'ええ', 'うん'];
+const yesPhrases = [
+  'いいです',
+  'いいですよ',
+  'どうぞ',
+  'お願いします',
+  'よろしくお願いします',
+  '大丈夫です',
+  '構いません',
+  'もちろんです',
+  'もちろん',
+  'そうです',
+];
+const clearYesReplies: ReadonlySet<string> = new Set([
+  ...yesWords,
+  ...yesPhrases,
+  ...yesWords.flatMap((word) => yesPhrases.map((phrase) => `${word}${phrase}`)),
+]);
+const clearNoReplies: ReadonlySet<string> = new Set([
+  'いいえ',
+  'いえ',
+  'いや',
+  'だめ',
+  '結構です',
+  '困ります',
+  'いいえ結構です',
+]);
 
 export const parseYesNo = (text: string): boolean | null => {
-  const normalized = text.trim();
-  if (/^(いいえ|いえ|いや|だめ|結構です|困ります)/.test(normalized)) return false;
-  if (/^(はい|ええ|うん|お願いします|大丈夫です|いいです)/.test(normalized)) {
-    return negationInReply.test(normalized) ? null : true;
-  }
+  const normalized = text.replace(ignoredInReply, '');
+  if (clearYesReplies.has(normalized)) return true;
+  if (clearNoReplies.has(normalized)) return false;
   return null;
 };
 
