@@ -1,4 +1,5 @@
 import { realtimeResponseCostMicroYen } from '../../../domain/policy/PhoneAiCost';
+import { recordingConsentQuestion, transcriptConsentQuestion } from '../../../domain/policy/PhoneConsentQuestion';
 
 export interface InquiryCallStore {
   recordConsent(consentType: 'recording' | 'transcript', granted: boolean): Promise<void>;
@@ -21,8 +22,6 @@ export interface RealtimeConnection {
 
 export type HandoffReason = 'outside_reception_hours' | 'ungrounded_answer' | 'monthly_ai_usage_limit';
 
-export const recordingQuestion = '通話内容を録音してもよろしいでしょうか。';
-export const transcriptQuestion = '通話内容を文字にして対応に利用してもよろしいでしょうか。';
 export const greeting = 'お電話ありがとうございます。株式会社星砂ラボです。';
 export const askForQuestion = 'ご用件をお聞かせください。';
 export const handoffSentence = '担当者からご連絡します。お電話番号をお聞かせください。';
@@ -31,10 +30,39 @@ export const contactThanks = 'ありがとうございます。担当者から�
 
 export const answerGroundingTool = 'answer_grounding';
 
+const ignoredInReply = /[\s、。，．！!？?…・]/g;
+const yesWords = ['はい', 'ええ', 'うん'];
+const yesPhrases = [
+  'いいです',
+  'いいですよ',
+  'どうぞ',
+  'お願いします',
+  'よろしくお願いします',
+  '大丈夫です',
+  '構いません',
+  'もちろんです',
+  'もちろん',
+  'そうです',
+];
+const clearYesReplies: ReadonlySet<string> = new Set([
+  ...yesWords,
+  ...yesPhrases,
+  ...yesWords.flatMap((word) => yesPhrases.map((phrase) => `${word}${phrase}`)),
+]);
+const clearNoReplies: ReadonlySet<string> = new Set([
+  'いいえ',
+  'いえ',
+  'いや',
+  'だめ',
+  '結構です',
+  '困ります',
+  'いいえ結構です',
+]);
+
 export const parseYesNo = (text: string): boolean | null => {
-  const normalized = text.trim();
-  if (/^(はい|ええ|うん|お願いします|大丈夫です|いいです)/.test(normalized)) return true;
-  if (/^(いいえ|いえ|いや|だめ|結構です|困ります)/.test(normalized)) return false;
+  const normalized = text.replace(ignoredInReply, '');
+  if (clearYesReplies.has(normalized)) return true;
+  if (clearNoReplies.has(normalized)) return false;
   return null;
 };
 
@@ -58,8 +86,6 @@ export interface InquirySessionDeps {
   readonly reportAnswerFailure: (error: unknown) => Promise<void>;
   readonly texts?: {
     readonly greeting: string;
-    readonly recordingQuestion: string;
-    readonly transcriptQuestion: string;
   };
 }
 
@@ -85,7 +111,7 @@ export class InquiryCallSession {
   private ended = false;
 
   private get texts() {
-    return this.deps.texts ?? { greeting, recordingQuestion, transcriptQuestion };
+    return this.deps.texts ?? { greeting };
   }
 
   constructor(deps: InquirySessionDeps) {
@@ -114,7 +140,7 @@ export class InquiryCallSession {
         this.stage = 'contact';
         await this.handoff('outside_reception_hours', `${this.deps.outOfHoursGuidance}${handoffSentence}`);
       } else {
-        this.respond(`${this.texts.greeting}${this.texts.recordingQuestion}`);
+        this.respond(`${this.texts.greeting}${recordingConsentQuestion}`);
       }
     } else if (message.event === 'media' && message.media?.payload !== undefined) {
       this.deps.realtime.send(JSON.stringify({ type: 'input_audio_buffer.append', audio: message.media.payload }));
@@ -186,21 +212,23 @@ export class InquiryCallSession {
     if (this.withdrawn) return;
     if (this.stage === 'recording_question') {
       const answer = parseYesNo(text);
-      if (answer === null) return this.respond(this.texts.recordingQuestion);
+      if (answer === null) return this.respond(recordingConsentQuestion);
       this.recordingConsent = answer;
       await this.deps.store.recordConsent('recording', answer);
       if (answer) {
+        this.transcriptConsent = true;
+        await this.deps.store.recordConsent('transcript', true);
         this.stage = 'question';
         this.respond(askForQuestion);
       } else {
         this.stage = 'transcript_question';
-        this.respond(this.texts.transcriptQuestion);
+        this.respond(transcriptConsentQuestion);
       }
       return;
     }
     if (this.stage === 'transcript_question') {
       const answer = parseYesNo(text);
-      if (answer === null) return this.respond(this.texts.transcriptQuestion);
+      if (answer === null) return this.respond(transcriptConsentQuestion);
       this.transcriptConsent = answer;
       await this.deps.store.recordConsent('transcript', answer);
       this.stage = 'question';
@@ -281,8 +309,8 @@ export class InquiryCallSession {
   }
 
   private currentQuestion(): string {
-    if (this.stage === 'recording_question') return this.texts.recordingQuestion;
-    if (this.stage === 'transcript_question') return this.texts.transcriptQuestion;
+    if (this.stage === 'recording_question') return recordingConsentQuestion;
+    if (this.stage === 'transcript_question') return transcriptConsentQuestion;
     return askForQuestion;
   }
 

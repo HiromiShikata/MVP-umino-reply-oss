@@ -33,6 +33,4 @@ export const phoneLineDefault = (tenantId: string): PhoneLine => ({
   outOfHoursGuidance: '',
   handoffDestination: null,
   greetingText: '',
-  recordingConsentText: '',
-  transcriptConsentText: '',
 });

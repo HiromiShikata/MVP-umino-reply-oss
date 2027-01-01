@@ -76,8 +76,6 @@ const toPhoneDto = (line: PhoneLine & { readonly phoneNumbers: readonly string[]
     receptionStartTime: hours.start,
     receptionEndTime: hours.end,
     greetingText: line.greetingText,
-    recordingConsentText: line.recordingConsentText,
-    transcriptConsentText: line.transcriptConsentText,
     outOfHoursGuidance: line.outOfHoursGuidance,
     handoffDestination: line.handoffDestination,
     organizationId: line.organizationId,
@@ -223,8 +221,6 @@ export const settingsHandlers = ({ sql, runtime }: HandlerDependencies): Handler
         outOfHoursGuidance: input.outOfHoursGuidance,
         handoffDestination: input.handoffDestination,
         greetingText: input.greetingText,
-        recordingConsentText: input.recordingConsentText,
-        transcriptConsentText: input.transcriptConsentText,
         organizationId: input.organizationId,
       });
       if (!result.ok) {
