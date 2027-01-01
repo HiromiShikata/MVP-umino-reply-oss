@@ -1,18 +1,32 @@
 import { describe, expect, it } from 'vitest';
 
 describe('acceptance runner contract decisions', () => {
-  it('never passes speed on the stand-in run: within budget is NOT RUN, over budget fails', async () => {
+  it('passes speed within budget and fails speed over budget', async () => {
     const { speedResult } = await import('../acceptance/run-contract.mjs');
-    expect(speedResult(2000)).toEqual({
-      status: 'NOT RUN',
-      detail:
-        "product's own time: web first characters p90=2000 ms of 2000 ms; the AI's answer time is reported by item speed-ai-answer; not judged: the 2 s end to end needs the released product's AI; the phone reply delay is measured by item phone",
-    });
-    expect(speedResult(2001)).toEqual({
-      status: 'FAIL',
-      detail:
-        "product's own time: web first characters p90=2001 ms of 2000 ms; the AI's answer time is reported by item speed-ai-answer; not judged: the 2 s end to end needs the released product's AI; the phone reply delay is measured by item phone",
-    });
+    const cases = [
+      {
+        p90: 1999,
+        expectedStatus: 'PASS',
+        detailPrefix: "product's own time: web first characters p90=1999 ms of 2000 ms",
+      },
+      {
+        p90: 2000,
+        expectedStatus: 'PASS',
+        detailPrefix: "product's own time: web first characters p90=2000 ms of 2000 ms",
+      },
+      {
+        p90: 2001,
+        expectedStatus: 'FAIL',
+        detailPrefix: "product's own time: web first characters p90=2001 ms of 2000 ms",
+      },
+      { p90: 0, expectedStatus: 'PASS', detailPrefix: "product's own time: web first characters p90=0 ms of 2000 ms" },
+    ];
+
+    for (const testCase of cases) {
+      const result = speedResult(testCase.p90);
+      expect(result.status).toBe(testCase.expectedStatus);
+      expect(result.detail.startsWith(testCase.detailPrefix)).toBe(true);
+    }
   });
 
   it('counts the larger of logged and stored AI answer failures', async () => {

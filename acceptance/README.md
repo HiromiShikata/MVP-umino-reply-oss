@@ -18,10 +18,9 @@ Items are:
 
 - `navigation`, `empty-state`, `dead-controls`, `press`, `screens`, `screens-21-24`, `permissions`, `viewable`,
   `isolation`, `consent`, `audit-log`, `phone`, and `rate-limit`: local product checks.
-- `grounding` and `injection`: need an AI service that is not released yet. The runner accepts `--ai-base-url` only with a local address (`http://127.0.0.1:<port>`), so these items never reach the released AI from this repository. Without a local address they report `NOT RUN`, and they are `NOT RUN` in CI and before publication.
+- `grounding` and `injection`: need an AI service that is not released yet and report `NOT RUN` without a local address. With a local address, `npm run acceptance -- --only grounding,injection --ai-base-url http://127.0.0.1:<port>` judges them against the AI stand-in the runner uses, and the judged result is evidence of how the product handles the stand-in's answers, never of the released AI's grounding; the evidence is the `ITEM` and `RESULT` lines the runner prints and the report directory named on its `RESULT` line.
 - `other-companies`: requires `--forbidden-words` and checks history, local stores, rendered screens, and object data.
-- `speed`: reports the product-owned web first-character p90. The released AI time is reported by
-  `speed-ai-answer`, which is always `NOT RUN` because no released AI is available locally.
+- `speed` PASSes when the product-owned web first-character p90 is within 2000 ms, and FAILs above it; it does NOT judge the 2 s end-to-end criterion, which needs the released AI and is reported by `speed-ai-answer`, which stays `NOT RUN`.
 - `openai-monthly-cap`, `error-mail`, and `restore-30-days`: always `NOT RUN` because they require a released product.
 
 The phone and consent checks use the local phone simulator and local dummy credentials. They do not call paid
