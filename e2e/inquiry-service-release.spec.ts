@@ -50,11 +50,15 @@ test('released golden path hands off a visitor inquiry and opens settings', asyn
   await context.close();
 });
 
-test('unreleased golden path shows preparation screens and keeps the widget unavailable', async ({ page }) => {
+test('unreleased golden path sends preparation screens to the account screen and keeps the widget unavailable', async ({
+  page,
+}) => {
   await page.goto(`${unreleasedBaseUrl}/login`);
   await signIn(page, 'unreleased');
-  await page.getByRole('link', { name: '問い合わせ' }).click();
-  await expect(page.getByRole('heading', { name: '準備中' })).toBeVisible();
+  await page.goto(`${unreleasedBaseUrl}/inquiries`);
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByRole('heading', { name: 'アカウント' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '準備中' })).toHaveCount(0);
   await page.getByRole('button', { name: 'オーナー' }).click();
   await page.getByRole('menuitem', { name: 'アカウント' }).click();
   await expect(page).toHaveURL(/\/account$/);

@@ -53,12 +53,43 @@ describe('application inquiry service release states', () => {
     expect(await screen.findByRole('heading', { name: '問い合わせ' })).toBeTruthy();
   });
 
-  it('loads the unreleased app and keeps the inquiry screen as not yet available', async () => {
-    vi.stubGlobal('fetch', stubFetch('unreleased'));
-    window.history.pushState({}, '', '/inquiries');
+  it('shows the released navigation with the inquiry item on the account screen', async () => {
+    vi.stubGlobal('fetch', stubFetch('released'));
+    window.history.pushState({}, '', '/account');
     render(<App />);
-    expect(await screen.findByRole('heading', { name: '準備中' })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /テナント/ })).toBeNull();
+    expect((await screen.findAllByRole('link', { name: '問い合わせ' })).length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    { path: '/inquiries' },
+    { path: '/calls' },
+    { path: '/knowledge' },
+    { path: '/users' },
+    { path: '/organizations' },
+    { path: '/roles' },
+    { path: '/audit-logs' },
+    { path: '/settings/tenant' },
+    { path: '/settings/bot' },
+    { path: '/settings/web' },
+    { path: '/settings/phone' },
+  ])('sends $path to the account screen in the unreleased state', async ({ path }) => {
+    vi.stubGlobal('fetch', stubFetch('unreleased'));
+    window.history.pushState({}, '', path);
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'アカウント' })).toBeTruthy();
+    expect(window.location.pathname).toBe('/account');
+    expect(screen.queryByRole('heading', { name: '準備中' })).toBeNull();
+    expect(screen.queryByText('この画面は次の工程で作ります。')).toBeNull();
+  });
+
+  it('shows no navigation items in the unreleased state', async () => {
+    vi.stubGlobal('fetch', stubFetch('unreleased'));
+    window.history.pushState({}, '', '/account');
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'アカウント' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: '問い合わせ' })).toBeNull();
+    expect(screen.queryByRole('link', { name: '通話' })).toBeNull();
+    expect(screen.queryByRole('link', { name: '設定' })).toBeNull();
   });
 
   it('gates tenant administration and inquiry screens for a superAdmin by release state', async () => {
@@ -77,7 +108,7 @@ describe('application inquiry service release states', () => {
     cleanup();
     window.history.pushState({}, '', '/inquiries');
     render(<App />);
-    expect(await screen.findByRole('heading', { name: '準備中' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'アカウント' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'テナント画面' })).toBeNull();
   });
 
@@ -90,6 +121,6 @@ describe('application inquiry service release states', () => {
     expect(screen.queryByRole('heading', { name: '問い合わせ' })).toBeNull();
     fetch.mockImplementation(stubFetch('unreleased'));
     screen.getByRole('button', { name: /再試行/ }).click();
-    await waitFor(() => expect(screen.getByRole('heading', { name: '準備中' })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'アカウント' })).toBeTruthy());
   });
 });
