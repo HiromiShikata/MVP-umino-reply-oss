@@ -1,3 +1,5 @@
+import { constantTimeEquals } from '../../../domain/policy/ConstantTimeEquals';
+
 export interface TwilioSignatureInput {
   readonly url: string;
   readonly params: Record<string, string>;
@@ -27,5 +29,5 @@ export const verifyTwilioSignature = async (
 ): Promise<boolean> => {
   if (input.signature === null) return false;
   const expected = await computeTwilioSignature(input);
-  return expected === input.signature;
+  return constantTimeEquals(expected, input.signature);
 };

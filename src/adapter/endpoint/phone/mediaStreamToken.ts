@@ -1,3 +1,5 @@
+import { constantTimeEquals } from '../../../domain/policy/ConstantTimeEquals';
+
 const encoder = new TextEncoder();
 export const TWILIO_MEDIA_PATH = '/api/phone/twilio/media';
 
@@ -21,12 +23,5 @@ const hmacHex = async (secret: string, message: string): Promise<string> => {
 export const mediaStreamToken = (authToken: string, inquiryId: string): Promise<string> =>
   hmacHex(authToken, `media-stream:${inquiryId}`);
 
-export const verifyMediaStreamToken = async (authToken: string, inquiryId: string, token: string): Promise<boolean> => {
-  const expected = await mediaStreamToken(authToken, inquiryId);
-  if (expected.length !== token.length) return false;
-  let difference = 0;
-  for (let index = 0; index < expected.length; index += 1) {
-    difference |= expected.charCodeAt(index) ^ token.charCodeAt(index);
-  }
-  return difference === 0;
-};
+export const verifyMediaStreamToken = async (authToken: string, inquiryId: string, token: string): Promise<boolean> =>
+  constantTimeEquals(await mediaStreamToken(authToken, inquiryId), token);

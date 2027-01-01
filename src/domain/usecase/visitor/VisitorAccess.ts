@@ -1,6 +1,7 @@
 import type { Inquiry } from '../../entity/inquiry/Inquiry';
 import type { Tenant } from '../../entity/tenant/Tenant';
 import type { WebWidget } from '../../entity/web-widget/WebWidget';
+import { constantTimeEquals } from '../../policy/ConstantTimeEquals';
 import { isAllowedParentOrigin } from '../../policy/VisitorSiteAccess';
 import type { RuntimePort } from '../adapter-interface/RuntimePort';
 import type { TenantRepository } from '../adapter-interface/repository/TenantRepository';
@@ -44,7 +45,7 @@ export const resolveVisitorInquiry = async (
   if (access === null || access.visitorTokenHash === null || visitorToken === null || visitorToken === '') {
     return failure({ code: 'not_found' });
   }
-  if ((await deps.runtime.hashSecret(visitorToken)) !== access.visitorTokenHash) {
+  if (!constantTimeEquals(await deps.runtime.hashSecret(visitorToken), access.visitorTokenHash)) {
     return failure({ code: 'not_found' });
   }
   if (access.inquiry.webWidgetId === null) {

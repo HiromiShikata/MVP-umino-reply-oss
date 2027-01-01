@@ -21,11 +21,19 @@ describe('Twilio request signature', () => {
   });
 
   it.each([
-    ['missing', null],
-    ['wrong', 'not-the-signature'],
-  ])('rejects %s signatures', async (_name, signature) => {
-    await expect(
-      verifyTwilioSignature({ url: 'https://example.test', params: {}, signature, authToken: 'secret' }),
-    ).resolves.toBe(false);
+    { name: 'the right signature', candidate: (right: string) => right, expected: true },
+    {
+      name: 'a wrong signature of the same length',
+      candidate: (right: string) => 'x'.repeat(right.length),
+      expected: false,
+    },
+    { name: 'a shorter signature', candidate: (right: string) => right.slice(0, -1), expected: false },
+    { name: 'a longer signature', candidate: (right: string) => `${right}A`, expected: false },
+    { name: 'an empty signature', candidate: () => '', expected: false },
+    { name: 'a missing signature', candidate: () => null, expected: false },
+  ])('accepts or rejects $name: $expected', async ({ candidate, expected }) => {
+    const input = { url: 'https://example.test/twilio', params: { CallSid: 'CA1' }, authToken: 'secret' };
+    const right = await computeTwilioSignature(input);
+    await expect(verifyTwilioSignature({ ...input, signature: candidate(right) })).resolves.toBe(expected);
   });
 });
