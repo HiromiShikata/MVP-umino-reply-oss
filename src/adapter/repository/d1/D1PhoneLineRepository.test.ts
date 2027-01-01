@@ -29,8 +29,6 @@ const savedSettings = {
   outOfHoursGuidance: 'Please call again during business hours.',
   handoffDestination: '+81-3-0000-0000',
   greetingText: 'Hello, this is Acme Clinic.',
-  recordingConsentText: 'This call is recorded.',
-  transcriptConsentText: 'This call is transcribed.',
   organizationId: ORG_SALES,
 };
 
@@ -69,8 +67,6 @@ describe('d1PhoneLineRepository', () => {
       outOfHoursGuidance: 'other guidance',
       handoffDestination: '+81-3-2222-2222',
       greetingText: 'other greeting',
-      recordingConsentText: 'other recording',
-      transcriptConsentText: 'other transcript',
     });
   });
 
@@ -89,8 +85,8 @@ describe('d1PhoneLineRepository', () => {
   it('uses the default reception hours when the first number reuses an unnumbered saved line', async () => {
     const { db } = await createFixtureDatabase();
     db.exec(`
-      INSERT INTO phone_lines (id, tenant_id, phone_number, business_hours_json, out_of_hours_guidance, handoff_destination, greeting_text, recording_consent_text, transcript_consent_text, organization_id)
-      VALUES ('phone-sample-kobo-unset', '${TENANT_SAMPLE_KOBO}', NULL, '${savedSettings.businessHoursJson}', '${savedSettings.outOfHoursGuidance}', '${savedSettings.handoffDestination}', '${savedSettings.greetingText}', '${savedSettings.recordingConsentText}', '${savedSettings.transcriptConsentText}', '${savedSettings.organizationId}');
+      INSERT INTO phone_lines (id, tenant_id, phone_number, business_hours_json, out_of_hours_guidance, handoff_destination, greeting_text, organization_id)
+      VALUES ('phone-sample-kobo-unset', '${TENANT_SAMPLE_KOBO}', NULL, '${savedSettings.businessHoursJson}', '${savedSettings.outOfHoursGuidance}', '${savedSettings.handoffDestination}', '${savedSettings.greetingText}', '${savedSettings.organizationId}');
     `);
 
     const sql = nodeSqliteClient(db);

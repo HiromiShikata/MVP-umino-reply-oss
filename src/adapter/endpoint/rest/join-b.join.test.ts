@@ -110,14 +110,14 @@ describe('join-b answer composition', () => {
       outOfHoursGuidance: line?.outOfHoursGuidance ?? '',
       texts: {
         greeting: line?.greetingText ?? '',
-        recordingQuestion: line?.recordingConsentText ?? '',
-        transcriptQuestion: line?.transcriptConsentText ?? '',
       },
       publishedKnowledgeIds: documents.map(({ id }) => id),
     });
     const twilio = createTwilioMediaStreamSimulator();
     await session.handleSocketMessage(twilio.start());
-    expect(realtime.instructions()[0]).toContain('保存済みの電話案内です。録音の確認です。');
+    expect(realtime.instructions()[0]).toContain(
+      '保存済みの電話案内です。通話内容を録音し、文字にして対応に利用してもよろしいでしょうか。',
+    );
     realtime.emit({ type: 'conversation.item.input_audio_transcription.completed', transcript: '質問です' });
     realtime.emit({
       type: 'response.function_call_arguments.done',

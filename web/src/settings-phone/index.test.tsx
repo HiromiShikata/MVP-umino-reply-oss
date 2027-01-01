@@ -28,8 +28,6 @@ describe('phone settings page', () => {
               outOfHoursGuidance: '',
               handoffDestination: null,
               greetingText: '',
-              recordingConsentText: '',
-              transcriptConsentText: '',
               organizationId: null,
             }),
           );

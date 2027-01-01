@@ -10,8 +10,6 @@ const draft = {
   receptionStartTime: '9:00',
   receptionEndTime: '22:00',
   greetingText: 'お電話ありがとうございます。株式会社星砂ラボです。',
-  recordingConsentText: '通話内容を録音してもよろしいでしょうか。',
-  transcriptConsentText: '通話内容を文字にして対応に利用してもよろしいでしょうか。',
   outOfHoursGuidance: '',
   handoffDestination: null,
 } as unknown as PhoneSettingsDto;
@@ -83,20 +81,6 @@ describe('PhoneSettingsForm criteria (design 11-settings-phone)', () => {
 
     expect(screen.getByText('最初の案内')).toBeTruthy();
     expectVisibleText('お電話ありがとうございます。株式会社星砂ラボです。');
-  });
-
-  it('shows the recording consent question 通話内容を録音してもよろしいでしょうか。', () => {
-    renderForm();
-
-    expect(screen.getByText('録音の同意')).toBeTruthy();
-    expectVisibleText('通話内容を録音してもよろしいでしょうか。');
-  });
-
-  it('shows the transcript consent question 通話内容を文字にして対応に利用してもよろしいでしょうか。', () => {
-    renderForm();
-
-    expect(screen.getByText('文字起こしの同意')).toBeTruthy();
-    expectVisibleText('通話内容を文字にして対応に利用してもよろしいでしょうか。');
   });
 
   it('shows the intake prompt ご用件をお聞かせください。', () => {
