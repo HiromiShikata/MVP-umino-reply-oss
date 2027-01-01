@@ -71,12 +71,19 @@ const UnreleasedRoutes = () => (
     >
       <Route path="/account" element={<AccountPage />} />
       <Route path="/inquiries" element={<Navigate to="/account" replace />} />
+      <Route path="/inquiries/*" element={<Navigate to="/account" replace />} />
       <Route path="/calls" element={<Navigate to="/account" replace />} />
+      <Route path="/calls/*" element={<Navigate to="/account" replace />} />
       <Route path="/knowledge" element={<Navigate to="/account" replace />} />
+      <Route path="/knowledge/*" element={<Navigate to="/account" replace />} />
       <Route path="/users" element={<Navigate to="/account" replace />} />
+      <Route path="/users/*" element={<Navigate to="/account" replace />} />
       <Route path="/organizations" element={<Navigate to="/account" replace />} />
+      <Route path="/organizations/*" element={<Navigate to="/account" replace />} />
       <Route path="/roles" element={<Navigate to="/account" replace />} />
+      <Route path="/roles/*" element={<Navigate to="/account" replace />} />
       <Route path="/audit-logs" element={<Navigate to="/account" replace />} />
+      <Route path="/audit-logs/*" element={<Navigate to="/account" replace />} />
       <Route path="/settings/*" element={<Navigate to="/account" replace />} />
     </Route>
     <Route path="*" element={<Navigate to="/login" replace />} />
