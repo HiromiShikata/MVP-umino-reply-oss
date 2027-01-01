@@ -329,6 +329,24 @@ const plantCanaries = () => {
   console.log('canaries planted: 3 local rows (values not printed)');
 };
 
+const plantR2Canary = () => {
+  const planted = join(dataDirectory, 'plant-r2-canary.txt');
+  const content = 'planted canary; not part of the repository\n';
+  writeFileSync(planted, content);
+  runStep('plant local R2 canary (not in the repository)', wranglerBinary, [
+    'r2',
+    'object',
+    'put',
+    `${DATABASE}-recordings/acceptance-r2-canary.txt`,
+    '--local',
+    '--persist-to',
+    persistDirectory,
+    '--file',
+    planted,
+  ]);
+  console.log('R2 canary planted: key=acceptance-r2-canary.txt content="planted canary; not part of the repository"');
+};
+
 const plantViewableInquiry = (inquiryId, organizationId) => {
   const planted = join(dataDirectory, 'plant-viewable-inquiry.sql');
   writeFileSync(
@@ -558,6 +576,8 @@ try {
   ]);
   setupStep = 'plant local canaries';
   plantCanaries();
+  setupStep = 'plant local R2 canary';
+  plantR2Canary();
   setupStep = 'plant local isolation rows';
   plantIsolationRows();
   if (usePhone && phoneSimulator) {
