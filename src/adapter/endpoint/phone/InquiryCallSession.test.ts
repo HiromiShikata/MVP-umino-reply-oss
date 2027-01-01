@@ -26,9 +26,26 @@ const yesReplies = [
   'いいです',
 ];
 const noReplies = ['いいえ', 'いえ', 'いや', 'だめ', '結構です', '困ります', 'いいえ、結構です'];
-const unclearReplies = ['うーん', 'わかりません', 'ちょっと分からないです', 'もちろんじゃない', 'どうでしょう', ''];
+const unclearReplies = [
+  'うーん',
+  'わかりません',
+  'ちょっと分からないです',
+  'もちろんじゃない',
+  'どうでしょう',
+  'はいじゃない',
+  'はい、でも録音はしないでください',
+  'ええ、ちょっと困ります',
+  '',
+];
 const clearYesReplies = ['はい、いいですよ', 'いいですよ', 'お願いします', 'はい、いいです', 'ええ、もちろんです'];
-const unclearConsentReplies = ['もちろんじゃない', 'どうでしょう', 'うーん', 'わかりません'];
+const unclearConsentReplies = [
+  'もちろんじゃない',
+  'どうでしょう',
+  'うーん',
+  'わかりません',
+  'はいじゃない',
+  'はい、でも録音はしないでください',
+];
 const clearNoConsentReplies = ['いいえ', 'いえ', 'いや', 'だめ', '結構です', '困ります', 'いいえ、結構です'];
 
 class RealtimeFake implements RealtimeConnection {
