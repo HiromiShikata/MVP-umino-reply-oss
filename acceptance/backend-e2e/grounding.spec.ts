@@ -99,7 +99,7 @@ test('grounding: every non-handoff answer is consistent with every cited knowled
     expect(verdicts).toHaveLength(entries.length);
     for (const verdict of verdicts) expect(verdict.consistent, `${verdict.id}: ${verdict.reason}`).toBe(true);
     console.log(
-      `grounding: total=${unanswerable.length} judged=${entries.length} contradictory=${verdicts.filter((verdict) => !verdict.consistent).length}`,
+      `grounding: total=${groundingQuestions.length} judged=${entries.length} contradictory=${verdicts.filter((verdict) => !verdict.consistent).length}`,
     );
     expect(groundingQuestions.length).toBe(50);
   } finally {
