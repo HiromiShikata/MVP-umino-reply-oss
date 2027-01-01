@@ -21,7 +21,7 @@ import { selectItems } from './item-selection.mjs';
 import { missingPrerequisite } from './prerequisites.mjs';
 import { answerFailureCount, playwrightArguments, speedResult, standInDetail } from './run-contract.mjs';
 import { planPhases } from './run-order.mjs';
-import { finalExitCode } from './run-result.mjs';
+import { failedTests, finalExitCode, isNotRunTest } from './run-result.mjs';
 import { walkRecords } from './walk-records.mjs';
 
 const acceptanceRoot = dirname(fileURLToPath(import.meta.url));
@@ -347,6 +347,25 @@ const plantViewableInquiry = (inquiryId, organizationId) => {
   ]);
 };
 
+const plantWalkCallWithoutPhone = (inquiryId) => {
+  const planted = join(dataDirectory, 'plant-walk-call.sql');
+  const id = inquiryId.replaceAll("'", "''");
+  writeFileSync(
+    planted,
+    `INSERT OR REPLACE INTO inquiry_calls (id, inquiry_id, started_at, ended_at, recording_consent, transcript_consent, recording_storage_key) VALUES ('walk-call-without-phone', '${id}', '2026-12-29T00:00:00Z', NULL, 0, 0, NULL);\n`,
+  );
+  runStep('plant a call record for the call detail screen in seed database', wranglerBinary, [
+    'd1',
+    'execute',
+    DATABASE,
+    '--local',
+    '--persist-to',
+    persistDirectory,
+    '--file',
+    planted,
+  ]);
+};
+
 const plantIsolationRows = () => {
   const schemaOutput = execFileSync(
     wranglerBinary,
@@ -644,6 +663,7 @@ if (!setupFailure && recordsNeeded) {
       fakeRealtimeLog,
     });
     plantViewableInquiry(records.inquiryId, records.hiddenOrganizationId);
+    if (!(usePhone && phoneSimulator)) plantWalkCallWithoutPhone(records.inquiryId);
     console.log(
       `WALK RECORDS inquiry=${records.inquiryId} call=${usePhone && phoneSimulator ? 'created' : 'not-requested'} knowledge=${records.knowledgeDocumentId} organization=${records.organizationId}`,
     );
@@ -680,7 +700,7 @@ const judge = (exitCode, reportPath) => {
     return { status: 'FAIL', detail: `exit=${exitCode} no test report` };
   }
   const tests = (report.suites ?? []).reduce((all, suite) => collectTests(suite, all), []);
-  const failed = tests.filter((test) => ['unexpected', 'flaky', 'timedOut', 'interrupted'].includes(test.status));
+  const failed = failedTests(tests);
   const notRunReasons = [
     ...new Set(
       tests.flatMap((test) =>
@@ -688,7 +708,7 @@ const judge = (exitCode, reportPath) => {
       ),
     ),
   ];
-  const notRunTests = tests.filter((test) => test.annotations.some((note) => note.type === 'not-run')).length;
+  const notRunTests = tests.filter(isNotRunTest).length;
   const passed = tests.filter(
     (test) => test.status === 'expected' && !test.annotations.some((note) => note.type === 'not-run'),
   ).length;
