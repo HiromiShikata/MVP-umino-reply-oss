@@ -35,6 +35,7 @@ const completeEnvironment = (): Record<string, string> => ({
   PUBLIC_BASE_URL: 'https://reply.example.test',
   MAIL_FROM: 'noreply@example.test',
   INQUIRY_SERVICE_STATE: 'released',
+  GOOGLE_CLIENT_ID: 'google-client-example.apps.example.test',
   CLOUDFLARE_API_TOKEN: 'token-value',
   CLOUDFLARE_ACCOUNT_ID: 'account-value',
   OPERATOR_ERROR_MAIL_TO: 'operator@example.test',
@@ -69,13 +70,13 @@ describe('renderDeployConfig', () => {
     });
   });
 
-  it('leaves the optional variables out when they are not set', () => {
+  it('writes the Google client identifier from the value so that Google sign-in is configured', () => {
     const result = renderDeployConfig(base, completeEnvironment());
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     const vars = (result.config as { env: { production: { vars: Record<string, string> } } }).env.production.vars;
     expect(vars).toHaveProperty('PRODUCT_NAME', 'Example Reply');
-    expect(vars).not.toHaveProperty('GOOGLE_CLIENT_ID');
+    expect(vars).toHaveProperty('GOOGLE_CLIENT_ID', 'google-client-example.apps.example.test');
   });
 
   it.each([...REQUIRED_DEPLOY_VARIABLES, ...REQUIRED_DEPLOY_SECRETS])(

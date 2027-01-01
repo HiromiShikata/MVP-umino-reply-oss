@@ -130,7 +130,7 @@ npx wrangler r2 bucket create <R2_BUCKET_NAME>
 | `D1_DATABASE_NAME`      | Name of the D1 database                                                                                            |
 | `D1_DATABASE_ID`        | ID of the D1 database printed by `wrangler d1 create`                                                              |
 | `R2_BUCKET_NAME`        | Name of the R2 bucket that keeps call recordings                                                                   |
-| `GOOGLE_CLIENT_ID`      | Optional. Google client ID for Google sign-in                                                                      |
+| `GOOGLE_CLIENT_ID`      | Required. Google client ID for Google sign-in                                                                      |
 
 ### Secrets of the `production` environment
 

@@ -13,9 +13,8 @@ export const REQUIRED_DEPLOY_VARIABLES = [
   'PUBLIC_BASE_URL',
   'MAIL_FROM',
   'INQUIRY_SERVICE_STATE',
+  'GOOGLE_CLIENT_ID',
 ] as const;
-
-export const OPTIONAL_DEPLOY_VARIABLES = ['GOOGLE_CLIENT_ID'] as const;
 
 export const REQUIRED_DEPLOY_SECRETS = [
   'CLOUDFLARE_API_TOKEN',
@@ -52,12 +51,6 @@ export const renderDeployConfig = (
   );
   if (missing.length > 0) return { ok: false, missing };
   const value = (name: (typeof REQUIRED_DEPLOY_VARIABLES)[number]): string => present(environment, name) ?? '';
-  const optionalVars = Object.fromEntries(
-    OPTIONAL_DEPLOY_VARIABLES.flatMap((name) => {
-      const configured = present(environment, name);
-      return configured === undefined ? [] : [[name, configured]];
-    }),
-  );
   const production = {
     name: value('WORKER_NAME'),
     vars: {
@@ -66,7 +59,7 @@ export const renderDeployConfig = (
       PUBLIC_BASE_URL: value('PUBLIC_BASE_URL'),
       MAIL_FROM: value('MAIL_FROM'),
       INQUIRY_SERVICE_STATE: value('INQUIRY_SERVICE_STATE'),
-      ...optionalVars,
+      GOOGLE_CLIENT_ID: value('GOOGLE_CLIENT_ID'),
     },
     send_email: base.env.production.send_email,
     durable_objects: base.env.production.durable_objects,
