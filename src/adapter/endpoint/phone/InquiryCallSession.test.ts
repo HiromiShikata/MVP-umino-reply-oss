@@ -428,6 +428,57 @@ describe('InquiryCallSession', () => {
     expect(realtime.instructionsSent()).toEqual(instructions);
   });
 
+  it.each([
+    {
+      name: 'records both consents for はい、録音して大丈夫です',
+      answer: 'はい、録音して大丈夫です',
+      consents: [
+        ['recording', true],
+        ['transcript', true],
+      ],
+      instructions: [`${greeting}${firstQuestion}`, askForQuestion],
+    },
+    {
+      name: 'records both consents for はい、お願いいたします',
+      answer: 'はい、お願いいたします',
+      consents: [
+        ['recording', true],
+        ['transcript', true],
+      ],
+      instructions: [`${greeting}${firstQuestion}`, askForQuestion],
+    },
+    {
+      name: 'records both consents for はい、分かりました',
+      answer: 'はい、分かりました',
+      consents: [
+        ['recording', true],
+        ['transcript', true],
+      ],
+      instructions: [`${greeting}${firstQuestion}`, askForQuestion],
+    },
+    {
+      name: 'repeats the first question for はい、録音は嫌です',
+      answer: 'はい、録音は嫌です',
+      consents: [],
+      instructions: [`${greeting}${firstQuestion}`, firstQuestion],
+    },
+    {
+      name: 'repeats the first question for はい、でも録音はしないでください',
+      answer: 'はい、でも録音はしないでください',
+      consents: [],
+      instructions: [`${greeting}${firstQuestion}`, firstQuestion],
+    },
+  ])('$name', async ({ answer, consents, instructions }) => {
+    const { session, realtime, store, twilio } = createSession();
+    await startCall(session, realtime, twilio);
+    utterance(realtime, answer);
+    await settle();
+    expect(store.consents).toEqual(consents);
+    expect(store.segments).toEqual([]);
+    expect(store.audio).toEqual([]);
+    expect(realtime.instructionsSent()).toEqual(instructions);
+  });
+
   it('repeats the first question and stores nothing for every unclear reply to the first question', async () => {
     const results: unknown[] = [];
     for (const answer of unclearReplies) {
