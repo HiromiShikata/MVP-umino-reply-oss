@@ -30,7 +30,7 @@ const historyHits = (repository: string, words: readonly string[]): string[] => 
   for (const record of output.split('\u001e')) {
     const patchStart = record.indexOf('\u001f');
     if (patchStart === -1) continue;
-    const commit = record.slice(0, patchStart).split('\n', 1)[0].trim().slice(0, 12);
+    const commit = (record.slice(0, patchStart).split('\n', 1)[0] ?? '').trim().slice(0, 12);
     const lines = addedLinesOfDiff(record.slice(patchStart + 1));
     for (const hit of scanLines(lines, words)) {
       const match = /^(.*) line (\d+)$/.exec(hit.location);
@@ -50,7 +50,7 @@ const storedHits = (directories: readonly string[], wordsFile: string, words: re
         .split('\n')
         .flatMap((line) => {
           const match = /^(.*):(\d+):/.exec(line);
-          return match ? [forbiddenHitLine(match[1], Number(match[2]), words)] : [];
+          return match ? [forbiddenHitLine(match[1] ?? '', Number(match[2]), words)] : [];
         });
     } catch (error) {
       if ((error as { status?: number }).status === 1) return [];
@@ -171,7 +171,7 @@ const renderedCheck = (role: 'owner' | 'superAdmin', baseName: string): void => 
       const lines = bodyLines.map((text, index) => ({ location: `${path}:${index + 1}`, text }));
       for (const hit of scanLines(lines, words)) {
         const match = /^(.*):(\d+)$/.exec(hit.location);
-        if (match) hits.push(forbiddenHitLine(match[1], Number(match[2]), words));
+        if (match) hits.push(forbiddenHitLine(match[1] ?? '', Number(match[2]), words));
       }
       for (const hit of new Set(hits)) console.log(hit);
     });
@@ -192,7 +192,7 @@ test('forbidden words are absent from the sign-in and visitor screens', async ({
     const lines = body.split(/\r?\n/).map((text, index) => ({ location: `${screen}:${index + 1}`, text }));
     return scanLines(lines, words).flatMap((hit) => {
       const match = /^(.*):(\d+)$/.exec(hit.location);
-      return match ? [forbiddenHitLine(match[1], Number(match[2]), words)] : [];
+      return match ? [forbiddenHitLine(match[1] ?? '', Number(match[2]), words)] : [];
     });
   };
   let server: Server | undefined;
