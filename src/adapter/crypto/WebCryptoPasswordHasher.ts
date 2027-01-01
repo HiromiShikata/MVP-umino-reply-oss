@@ -1,3 +1,4 @@
+import { constantTimeEquals } from '../../domain/policy/ConstantTimeEquals';
 import {
   ABSENT_ACCOUNT_PASSWORD_HASH,
   type PasswordHasherPort,
@@ -38,7 +39,7 @@ export const webCryptoPasswordHasher = (iterations: number = PBKDF2_ITERATIONS):
     return `pbkdf2-sha256$${iterations}$${toBase64(salt)}$${toBase64(digest)}`;
   },
   async verify(password, passwordHash) {
-    if (passwordHash === ABSENT_ACCOUNT_PASSWORD_HASH) {
+    if (constantTimeEquals(passwordHash, ABSENT_ACCOUNT_PASSWORD_HASH)) {
       await derive(password, new Uint8Array(SALT_BYTES), iterations);
       return false;
     }
