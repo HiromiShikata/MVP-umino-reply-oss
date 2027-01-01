@@ -387,6 +387,47 @@ describe('InquiryCallSession', () => {
     );
   });
 
+  it.each([
+    {
+      name: 'refuses recording with additional wording',
+      answers: ['いいえ、録音は嫌です'],
+      consents: [['recording', false]],
+      instructions: [`${greeting}${firstQuestion}`, transcriptOnlyQuestion],
+    },
+    {
+      name: 'refuses recording and transcript with additional wording',
+      answers: ['いいえ、文字も困ります', 'いいえ、文字も困ります'],
+      consents: [
+        ['recording', false],
+        ['transcript', false],
+      ],
+      instructions: [`${greeting}${firstQuestion}`, transcriptOnlyQuestion],
+    },
+    {
+      name: 'refuses recording with a request not to record',
+      answers: ['いえ、録音しないでください'],
+      consents: [['recording', false]],
+      instructions: [`${greeting}${firstQuestion}`, transcriptOnlyQuestion],
+    },
+    {
+      name: 'does not treat an affirmative followed by refusal as consent',
+      answers: ['はい、録音は嫌です'],
+      consents: [],
+      instructions: [`${greeting}${firstQuestion}`, firstQuestion],
+    },
+  ])('$name', async ({ answers, consents, instructions }) => {
+    const { session, realtime, store, twilio } = createSession();
+    await startCall(session, realtime, twilio);
+    for (const answer of answers) {
+      utterance(realtime, answer);
+      await settle();
+    }
+    expect(store.consents).toEqual(consents);
+    expect(store.segments).toEqual([]);
+    expect(store.audio).toEqual([]);
+    expect(realtime.instructionsSent()).toEqual(instructions);
+  });
+
   it('repeats the first question and stores nothing for every unclear reply to the first question', async () => {
     const results: unknown[] = [];
     for (const answer of unclearReplies) {
