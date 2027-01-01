@@ -92,7 +92,7 @@ const startServer = async (logPath: string) => {
   });
   let output = '';
   const port = await new Promise<number>((resolvePort, reject) => {
-    const timer = setTimeout(() => reject(new Error(`server did not start: ${output}`)), 20_000);
+    const timer = setTimeout(() => reject(new Error(`server did not start: ${output}`)), 2_000);
     child.stdout.on('data', (chunk) => {
       output += String(chunk);
       const match = /fake realtime server on http:\/\/127\.0\.0\.1:(\d+)/.exec(output);
