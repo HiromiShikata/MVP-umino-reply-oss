@@ -1,5 +1,6 @@
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vitest/config';
+import { productNameOf } from './src/domain/policy/ProductName.ts';
 
 const webSourceAlias = { '@': fileURLToPath(new URL('./web/src', import.meta.url)) };
 
@@ -21,6 +22,7 @@ export default defineConfig({
           setupFiles: ['./web/test/setup.ts'],
           alias: webSourceAlias,
         },
+        define: { __PRODUCT_NAME__: JSON.stringify(productNameOf(process.env.PRODUCT_NAME)) },
       },
     ],
   },

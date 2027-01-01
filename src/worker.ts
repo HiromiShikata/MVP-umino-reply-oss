@@ -19,6 +19,7 @@ import { d1SqlClient } from './adapter/repository/d1/D1SqlClient';
 import { d1WebWidgetRepository } from './adapter/repository/d1/D1WebWidgetRepository';
 import { r2RecordingFileStore } from './adapter/repository/r2/R2RecordingFileStore';
 import { inquiryServiceStateOf } from './domain/entity/service-release/InquiryServiceState';
+import { productNameOf } from './domain/policy/ProductName';
 import { DEFAULT_VISITOR_REQUESTS_PER_MINUTE } from './domain/policy/VisitorRequestRate';
 import { tenantRetentionPurge } from './domain/usecase/tenant/TenantRetentionPurge';
 
@@ -33,6 +34,7 @@ export interface Env extends PhoneEnv {
   readonly MAIL_FROM?: string;
   readonly INQUIRY_SERVICE_STATE?: string;
   readonly OPERATOR_ERROR_MAIL_TO?: string;
+  readonly PRODUCT_NAME?: string;
 }
 
 const MAIL_DELIVERY_CRON = '* * * * *';
@@ -43,6 +45,7 @@ const reportOperatorError = async (env: Env, kind: string, error: unknown): Prom
   try {
     await enqueueOperatorErrorMail({
       to: env.OPERATOR_ERROR_MAIL_TO,
+      productName: env.PRODUCT_NAME,
       sql: d1SqlClient(env.DB),
       runtime: webCryptoRuntime(),
       kind,
@@ -115,6 +118,7 @@ const handleFetch = async (request: Request, env: Env): Promise<Response> => {
             sql,
             runtime,
             operatorErrorTo: env.OPERATOR_ERROR_MAIL_TO,
+            productName: env.PRODUCT_NAME,
           })
         : undefined;
     const app = createApp({
@@ -122,6 +126,7 @@ const handleFetch = async (request: Request, env: Env): Promise<Response> => {
       runtime,
       passwordHasher: webCryptoPasswordHasher(),
       secureCookies: true,
+      productName: productNameOf(env.PRODUCT_NAME),
       answerEngine: reportingAnswerEngine({
         engine: openAIResponsesAnswerEngine({
           baseUrl: env.OPENAI_BASE_URL ?? 'https://api.openai.com',
@@ -169,6 +174,7 @@ const runScheduled = async (controller: ScheduledController, env: Env, ctx?: Exe
     if (!env.PUBLIC_BASE_URL) throw new Error('PUBLIC_BASE_URL is required');
     await flushOperatorErrorDigest({
       to: env.OPERATOR_ERROR_MAIL_TO,
+      productName: env.PRODUCT_NAME,
       sql: d1SqlClient(env.DB),
       runtime: webCryptoRuntime(),
     });
@@ -179,6 +185,7 @@ const runScheduled = async (controller: ScheduledController, env: Env, ctx?: Exe
       sql: d1SqlClient(env.DB),
       runtime: webCryptoRuntime(),
       operatorErrorTo: env.OPERATOR_ERROR_MAIL_TO,
+      productName: env.PRODUCT_NAME,
     }).deliverQueued();
     return;
   }

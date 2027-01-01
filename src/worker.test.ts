@@ -66,12 +66,12 @@ describe('worker web-answer wiring', () => {
     );
     expect(mockedEnqueueOperatorErrorMail).toHaveBeenCalledWith(expect.objectContaining({ to: undefined, error }));
   });
-  it('declares PUBLIC_BASE_URL only in the production Wrangler configuration', () => {
+  it('leaves PUBLIC_BASE_URL to the deployment run in every committed Wrangler configuration', () => {
     const topLevelConfig = unstable_readConfig({ config: 'wrangler.jsonc' });
     const productionConfig = unstable_readConfig({ config: 'wrangler.jsonc', env: 'production' });
 
     expect(topLevelConfig.vars?.PUBLIC_BASE_URL).toBeUndefined();
-    expect(productionConfig.vars?.PUBLIC_BASE_URL).toBe('https://reply.sample-kobo.example.com');
+    expect(productionConfig.vars?.PUBLIC_BASE_URL).toBeUndefined();
   });
 
   it('rejects an API request when PUBLIC_BASE_URL is absent', async () => {

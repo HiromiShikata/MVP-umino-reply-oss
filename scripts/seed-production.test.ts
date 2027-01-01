@@ -1,108 +1,54 @@
-import { existsSync } from 'node:fs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
 
-afterEach(() => {
-  vi.restoreAllMocks();
-  vi.doUnmock('node:child_process');
-  vi.doUnmock('node:fs');
-  vi.resetModules();
-});
+const runSeed = (args: string[], env: NodeJS.ProcessEnv = {}) =>
+  spawnSync(process.execPath, ['--import', 'tsx', 'scripts/seed-production.ts', ...args], {
+    cwd: join(import.meta.dirname, '..'),
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+  });
+
+const SAMPLE_DATA_PATH = join(import.meta.dirname, 'data', 'sample-tenant-data.json');
+const EMAILS = ['--superadmin-email', 'superadmin@example.test', '--owner-email', 'owner@example.test'];
 
 describe('seed-production', () => {
-  it('does nothing when no target is named', async () => {
-    const writes: string[] = [];
-    const calls: unknown[][] = [];
-    vi.doMock('node:fs', () => ({
-      mkdirSync: () => undefined,
-      writeFileSync: (path: string) => writes.push(path),
-      unlinkSync: (path: string) => writes.push(`removed:${path}`),
-    }));
-    vi.doMock('node:child_process', () => ({
-      execFileSync: (command: string, args: unknown[]) => calls.push([command, ...args]),
-    }));
-    const exit = vi.spyOn(process, 'exit').mockImplementation((status) => {
-      throw { status };
-    });
-    const originalArguments = process.argv;
-    process.argv = ['node', 'scripts/seed-production.ts'];
-    try {
-      await expect(import('./seed-production')).rejects.toMatchObject({ status: 0 });
-    } finally {
-      process.argv = originalArguments;
-    }
-    expect(exit).toHaveBeenCalledWith(0);
-    expect(writes).toEqual([]);
-    expect(calls).toEqual([]);
-  });
+  it('does nothing when no target is named', () => {
+    const result = runSeed([]);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('no --target named, so nothing was done.');
+  }, 180_000);
 
-  it('rejects a target without all required values before writing or invoking wrangler', async () => {
-    const writes: string[] = [];
-    const calls: unknown[][] = [];
-    vi.doMock('node:fs', () => ({
-      mkdirSync: () => undefined,
-      writeFileSync: (path: string) => writes.push(path),
-      unlinkSync: (path: string) => writes.push(`removed:${path}`),
-    }));
-    vi.doMock('node:child_process', () => ({
-      execFileSync: (command: string, args: unknown[]) => calls.push([command, ...args]),
-    }));
-    const exit = vi.spyOn(process, 'exit').mockImplementation((status) => {
-      throw { status };
-    });
-    const originalArguments = process.argv;
-    process.argv = ['node', 'scripts/seed-production.ts', '--target', 'local'];
-    try {
-      await expect(import('./seed-production')).rejects.toMatchObject({ status: 1 });
-    } finally {
-      process.argv = originalArguments;
-    }
-    expect(exit).toHaveBeenCalledWith(1);
-    expect(writes).toEqual([]);
-    expect(calls).toEqual([]);
-    expect(existsSync('.local/seed-local.sql')).toBe(false);
-  });
+  it('refuses production without --tenant-data and names the missing argument', () => {
+    const result = runSeed(['--target', 'production', ...EMAILS]);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('--tenant-data <path> is required for --target production');
+    expect(existsSync(join(import.meta.dirname, '..', '.local', 'seed-production.sql'))).toBe(false);
+  }, 180_000);
 
-  it('rejects production when the inquiry service is not released', async () => {
-    const writes: string[] = [];
-    const calls: unknown[][] = [];
-    const errors: string[] = [];
-    vi.doMock('node:fs', () => ({
-      chmodSync: () => undefined,
-      mkdirSync: () => undefined,
-      readFileSync: () => '{"env":{"production":{"vars":{"INQUIRY_SERVICE_STATE":"unreleased"}}}}',
-      writeFileSync: (path: string) => writes.push(path),
-      unlinkSync: (path: string) => writes.push(`removed:${path}`),
-    }));
-    vi.doMock('node:child_process', () => ({
-      execFileSync: (command: string, args: unknown[]) => calls.push([command, ...args]),
-    }));
-    vi.spyOn(console, 'error').mockImplementation((message: string) => errors.push(message));
-    const exit = vi.spyOn(process, 'exit').mockImplementation((status) => {
-      throw { status };
+  it('refuses production without PRODUCT_NAME and names the missing value before writing', () => {
+    const result = runSeed(['--target', 'production', '--tenant-data', SAMPLE_DATA_PATH, ...EMAILS], {
+      PRODUCT_NAME: '   ',
     });
-    const originalArguments = process.argv;
-    process.argv = [
-      'node',
-      'scripts/seed-production.ts',
-      '--target',
-      'production',
-      '--superadmin-email',
-      'superadmin@example.test',
-      '--owner-email',
-      'owner@example.test',
-      '--web-origin',
-      'https://app.example.test',
-      '--public-base-url',
-      'https://api.example.test',
-    ];
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('PRODUCT_NAME is required for --target production');
+    expect(existsSync(join(import.meta.dirname, '..', '.local', 'seed-production.sql'))).toBe(false);
+  }, 180_000);
+
+  it('refuses a tenant data file that does not match the format, naming only the fields', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'seed-production-test-'));
     try {
-      await expect(import('./seed-production')).rejects.toMatchObject({ status: 1 });
+      const path = join(directory, 'tenant.json');
+      writeFileSync(path, JSON.stringify({ tenant: { slug: 'Not A Slug!', name: 'Example Co' } }));
+      const result = runSeed(['--target', 'local', '--tenant-data', path, ...EMAILS]);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('does not match the expected format');
+      expect(result.stderr).toContain('tenant.slug');
+      expect(result.stderr).not.toContain('Example Co');
     } finally {
-      process.argv = originalArguments;
+      rmSync(directory, { recursive: true, force: true });
     }
-    expect(exit).toHaveBeenCalledWith(1);
-    expect(errors.some((message) => message.includes('INQUIRY_SERVICE_STATE'))).toBe(true);
-    expect(writes).toEqual([]);
-    expect(calls).toEqual([]);
-  });
+  }, 180_000);
 });

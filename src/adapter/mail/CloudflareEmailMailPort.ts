@@ -14,6 +14,7 @@ type MailInput = {
   readonly sql: SqlClient;
   readonly runtime: RuntimePort;
   readonly operatorErrorTo?: string;
+  readonly productName?: string;
 };
 
 export const cloudflareEmailMailPort = (input: MailInput): MailPort => {
@@ -40,6 +41,7 @@ export const deliverQueuedMail = async (input: MailInput): Promise<void> => {
         try {
           await enqueueOperatorErrorMail({
             to: input.operatorErrorTo,
+            productName: input.productName,
             sql: input.sql,
             runtime: input.runtime,
             kind: 'mail delivery gave up',

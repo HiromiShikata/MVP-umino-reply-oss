@@ -5,7 +5,10 @@ import { nodeSqliteClient } from '../repository/sqlite/NodeSqliteClient';
 import {
   enqueueOperatorErrorMail,
   flushOperatorErrorDigest,
+  operatorErrorDigestBody,
+  operatorErrorDigestSubject,
   operatorErrorMailBody,
+  operatorErrorMailSubject,
   recordRepeatedOperatorError,
 } from './OperatorErrorMail';
 
@@ -57,7 +60,12 @@ describe('enqueueOperatorErrorMail', () => {
   });
 
   it('builds the body without inquiry text, names or secrets', () => {
-    const body = operatorErrorMailBody({ kind: 'k', occurredAt: '2026-12-31T00:00:00Z', errorName: 'Error' });
+    const body = operatorErrorMailBody({
+      productName: 'Example Reply',
+      kind: 'k',
+      occurredAt: '2026-12-31T00:00:00Z',
+      errorName: 'Error',
+    });
     expect(body).toContain('発生時刻（UTC）: 2026-12-31T00:00:00Z');
     expect(body).toContain('問い合わせの本文、名前、連絡先、秘密の値はこのメールに含めていません。');
   });
@@ -113,5 +121,21 @@ describe('operator digest for repeating errors', () => {
       flushOperatorErrorDigest({ to: undefined, sql, runtime: runtimeAt('2027-01-01T00:00:00Z') }),
     ).rejects.toThrow('OPERATOR_ERROR_MAIL_TO is required');
     expect(db.prepare('SELECT sent FROM operator_error_digest').get()).toMatchObject({ sent: 0 });
+  });
+});
+
+describe('operator error mail product name', () => {
+  it.each([
+    { name: 'a configured product name', productName: 'Example Reply' },
+    { name: 'the sample product name', productName: 'Stellar Dune Reply' },
+  ])('names $name in the subjects and bodies', ({ productName }) => {
+    expect(operatorErrorMailSubject(productName)).toBe(`${productName} でエラーが起きました`);
+    expect(operatorErrorDigestSubject(productName)).toBe(`${productName} で昨日起きたエラーの件数`);
+    expect(
+      operatorErrorMailBody({ productName, kind: 'k', occurredAt: '2026-12-31T00:00:00Z', errorName: 'Error' }),
+    ).toContain(`${productName} で運営者への通知が必要なエラーが起きました。`);
+    expect(
+      operatorErrorDigestBody({ productName, kind: 'k', utcDay: '2026-12-31', count: 2, errorName: 'Error' }),
+    ).toContain(`${productName} で同じ種類のエラーが 1 日に何度も起きました。`);
   });
 });

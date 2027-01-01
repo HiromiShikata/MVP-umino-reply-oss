@@ -24,6 +24,7 @@ export const tenantOwnerInvitationResend =
     readonly auditLogRepository: AuditLogRepository;
     readonly mail: MailPort | null;
     readonly publicBaseUrl: string;
+    readonly productName?: string;
     readonly runtime: RuntimePort;
   }) =>
   async (
@@ -60,6 +61,7 @@ export const tenantOwnerInvitationResend =
       mail: deps.mail,
       runtime: deps.runtime,
       publicBaseUrl: deps.publicBaseUrl,
+      productName: deps.productName,
     })({
       tenantId,
       email: invitationState.expiredInvitation.email,

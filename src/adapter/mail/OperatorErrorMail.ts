@@ -1,13 +1,19 @@
+import { productNameOf } from '../../domain/policy/ProductName';
 import type { RuntimePort } from '../../domain/usecase/adapter-interface/RuntimePort';
 import type { SqlClient } from '../repository/SqlClient';
 
 export const OPERATOR_ERROR_MAIL_KIND = 'operatorError';
-export const OPERATOR_ERROR_MAIL_SUBJECT = 'Stellar Dune Reply でエラーが起きました';
-export const OPERATOR_ERROR_DIGEST_SUBJECT = 'Stellar Dune Reply で昨日起きたエラーの件数';
+export const operatorErrorMailSubject = (productName: string): string => `${productName} でエラーが起きました`;
+export const operatorErrorDigestSubject = (productName: string): string => `${productName} で昨日起きたエラーの件数`;
 
-export const operatorErrorMailBody = (input: { kind: string; occurredAt: string; errorName: string }): string =>
+export const operatorErrorMailBody = (input: {
+  productName: string;
+  kind: string;
+  occurredAt: string;
+  errorName: string;
+}): string =>
   `${[
-    'Stellar Dune Reply で運営者への通知が必要なエラーが起きました。',
+    `${input.productName} で運営者への通知が必要なエラーが起きました。`,
     `種類: ${input.kind}`,
     `発生時刻（UTC）: ${input.occurredAt}`,
     `エラーの種類: ${input.errorName}`,
@@ -15,13 +21,14 @@ export const operatorErrorMailBody = (input: { kind: string; occurredAt: string;
   ].join('\n')}\n`;
 
 export const operatorErrorDigestBody = (input: {
+  productName: string;
   kind: string;
   utcDay: string;
   count: number;
   errorName: string;
 }): string =>
   `${[
-    'Stellar Dune Reply で同じ種類のエラーが 1 日に何度も起きました。',
+    `${input.productName} で同じ種類のエラーが 1 日に何度も起きました。`,
     `種類: ${input.kind}`,
     `発生した日（UTC）: ${input.utcDay}`,
     `件数: ${input.count}`,
@@ -33,6 +40,7 @@ export const errorNameOf = (error: unknown): string => (error instanceof Error ?
 
 export const enqueueOperatorErrorMail = async (input: {
   readonly to: string | undefined;
+  readonly productName?: string;
   readonly sql: SqlClient;
   readonly runtime: RuntimePort;
   readonly kind: string;
@@ -45,8 +53,13 @@ export const enqueueOperatorErrorMail = async (input: {
     [
       input.runtime.newId(),
       input.to,
-      OPERATOR_ERROR_MAIL_SUBJECT,
-      operatorErrorMailBody({ kind: input.kind, occurredAt, errorName: errorNameOf(input.error) }),
+      operatorErrorMailSubject(productNameOf(input.productName)),
+      operatorErrorMailBody({
+        productName: productNameOf(input.productName),
+        kind: input.kind,
+        occurredAt,
+        errorName: errorNameOf(input.error),
+      }),
       OPERATOR_ERROR_MAIL_KIND,
       occurredAt,
     ],
@@ -71,6 +84,7 @@ type DigestRow = { kind: string; utc_day: string; count: number; error_name: str
 
 export const flushOperatorErrorDigest = async (input: {
   readonly to: string | undefined;
+  readonly productName?: string;
   readonly sql: SqlClient;
   readonly runtime: RuntimePort;
 }): Promise<void> => {
@@ -89,8 +103,14 @@ export const flushOperatorErrorDigest = async (input: {
       [
         input.runtime.newId(),
         to,
-        OPERATOR_ERROR_DIGEST_SUBJECT,
-        operatorErrorDigestBody({ kind: row.kind, utcDay: row.utc_day, count: row.count, errorName: row.error_name }),
+        operatorErrorDigestSubject(productNameOf(input.productName)),
+        operatorErrorDigestBody({
+          productName: productNameOf(input.productName),
+          kind: row.kind,
+          utcDay: row.utc_day,
+          count: row.count,
+          errorName: row.error_name,
+        }),
         OPERATOR_ERROR_MAIL_KIND,
         createdAt,
       ],

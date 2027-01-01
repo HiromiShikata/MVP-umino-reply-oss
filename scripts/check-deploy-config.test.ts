@@ -217,9 +217,10 @@ describe('check-deploy-config', () => {
     }
   });
 
-  it('declares the production public base URL', () => {
+  it('leaves the production origin and sender to the deployment run', () => {
     const config = unstable_readConfig({ config: 'wrangler.jsonc', env: 'production' });
-    expect(config.vars?.PUBLIC_BASE_URL).toBe('https://reply.sample-kobo.example.com');
+    expect(config.vars?.PUBLIC_BASE_URL).toBeUndefined();
+    expect(config.vars?.MAIL_FROM).toBeUndefined();
   });
 
   it.each([

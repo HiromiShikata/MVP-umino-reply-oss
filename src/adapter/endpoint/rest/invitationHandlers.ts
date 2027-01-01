@@ -117,6 +117,7 @@ const invitationHandlersFor = (deps: RestHandlerDependencies): Record<string, Re
       mail: deps.mail ?? null,
       runtime: deps.runtime,
       publicBaseUrl: deps.publicBaseUrl,
+      productName: deps.productName,
     })({ tenantId, email, roleId: role.id, createdAt: deps.invitationCreatedAt ?? deps.runtime.nowIso() });
     if (!delivered.ok) return respondUseCaseError(c, delivered.error);
     const invitation = delivered.value;

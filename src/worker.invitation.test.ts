@@ -5,11 +5,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it, vi } from 'vitest';
 import { webCryptoRuntime } from './adapter/crypto/WebCryptoRuntime';
 import { MIGRATIONS_PATH } from './adapter/endpoint/rest/testing/AppFixture';
-import {
-  productionAccessSeedStatements,
-  productionSeedStatements,
-  SAMPLE_KOBO_PRODUCTION_TENANT_ID,
-} from './seed/production/sample-kobo-production-seed-statements';
+import { TenantDataSchema } from './seed/production/TenantData';
+import { tenantDataSeedStatements } from './seed/production/TenantDataSeedStatements';
 import worker from './worker';
 
 const d1Database = (db: DatabaseSync) => ({
@@ -34,18 +31,24 @@ const d1Database = (db: DatabaseSync) => ({
   },
 });
 
+const SAMPLE_KOBO_PRODUCTION_TENANT_ID = 'tenant-sample-kobo';
+
 const seed = async (db: DatabaseSync): Promise<void> => {
-  const input = { tenantId: SAMPLE_KOBO_PRODUCTION_TENANT_ID, now: new Date().toISOString() };
-  for (const statement of [
-    ...productionSeedStatements(input),
-    ...(await productionAccessSeedStatements({
-      ...input,
-      webOrigin: 'https://site.example.test',
-      superAdminEmail: 'superadmin@example.test',
-      ownerEmail: 'owner@example.test',
-      runtime: webCryptoRuntime(),
-    })),
-  ])
+  const sample: unknown = JSON.parse(
+    readFileSync(resolve(import.meta.dirname, '../scripts/data/sample-tenant-data.json'), 'utf8'),
+  );
+  const data = TenantDataSchema.parse({
+    ...(sample as object),
+    webWidget: { ...(sample as { webWidget: object }).webWidget, allowedOrigin: 'https://site.example.test' },
+  });
+  for (const statement of tenantDataSeedStatements({
+    data,
+    productName: 'Example Reply',
+    now: new Date().toISOString(),
+    superAdminEmail: 'superadmin@example.test',
+    ownerEmail: 'owner@example.test',
+    runtime: webCryptoRuntime(),
+  }))
     db.exec(statement);
 };
 

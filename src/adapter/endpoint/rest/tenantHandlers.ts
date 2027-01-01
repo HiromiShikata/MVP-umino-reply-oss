@@ -36,7 +36,7 @@ const toTenantSummary = (tenant: Tenant): TenantSummary => ({
   createdAt: tenant.createdAt,
 });
 
-export const tenantHandlers = ({ sql, runtime, mail, publicBaseUrl }: HandlerDependencies): HandlerMap => {
+export const tenantHandlers = ({ sql, runtime, mail, publicBaseUrl, productName }: HandlerDependencies): HandlerMap => {
   const tenantRepository = d1TenantRepository(sql);
   const roleRepository = d1RoleRepository(sql);
   const auditLogRepository = d1AuditLogRepository(sql);
@@ -128,6 +128,7 @@ export const tenantHandlers = ({ sql, runtime, mail, publicBaseUrl }: HandlerDep
         auditLogRepository,
         mail: mail ?? null,
         publicBaseUrl,
+        productName,
         runtime,
       })(session.user.id, c.req.param('tenantId') ?? '');
       if (!result.ok) return respondUseCaseError(c, result.error);
@@ -151,6 +152,7 @@ export const tenantHandlers = ({ sql, runtime, mail, publicBaseUrl }: HandlerDep
         userRepository,
         mail: mail ?? null,
         publicBaseUrl,
+        productName,
         auditLogRepository,
         runtime,
       })({ actorUserId: session.user.id, name: input.name, ownerEmail: input.ownerEmail });

@@ -1,5 +1,6 @@
 import { useCallback, useRef } from 'react';
 import { Navigate } from 'react-router';
+import { PRODUCT_NAME } from '@/shared/productName';
 import { Alert, AlertDescription } from '../components/ui/Alert';
 import { Card } from '../components/ui/Card';
 import { GoogleSignInArea } from './adapter/presentation/GoogleSignInArea';
@@ -24,7 +25,7 @@ export const LoginPage = ({ enableGoogleSignIn = false }: { readonly enableGoogl
       <Card className="flex w-full max-w-[420px] flex-col gap-5 p-6">
         <div className="flex flex-col items-center gap-3">
           <img src="/logo-ja.svg" alt="株式会社星砂ラボ" className="w-60 max-w-full" />
-          <h1 className="text-2xl font-bold">Stellar Dune Reply</h1>
+          <h1 className="text-2xl font-bold">{PRODUCT_NAME}</h1>
         </div>
         <LoginForm state={state} onSubmit={signIn} />
         {googleClientId === undefined || googleClientId === null ? null : (

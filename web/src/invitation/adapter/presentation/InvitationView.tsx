@@ -1,4 +1,5 @@
 import { Search } from '@/shared/presentation/LucideIcons';
+import { PRODUCT_NAME } from '@/shared/productName';
 import { Card } from '../../../components/ui/Card';
 import { ScreenState } from '../../../shared/presentation/ScreenState';
 import { InvitationForm } from './InvitationForm';
@@ -21,7 +22,7 @@ export const InvitationView = (props: InvitationViewProps) => (
     <Card className="flex w-full max-w-[420px] flex-col gap-6 px-5 py-8 sm:px-8 sm:py-10">
       <div className="flex flex-col items-center gap-3">
         <img src="/logo-ja.svg" alt="株式会社星砂ラボ" className="w-[200px] max-w-full" />
-        <h1 className="text-2xl font-bold">Stellar Dune Reply</h1>
+        <h1 className="text-2xl font-bold">{PRODUCT_NAME}</h1>
       </div>
       {props.kind === 'loading' ? <ScreenState kind="loading" /> : null}
       {props.kind === 'unavailable' ? <ScreenState kind="empty" title={props.message} icon={Search} /> : null}

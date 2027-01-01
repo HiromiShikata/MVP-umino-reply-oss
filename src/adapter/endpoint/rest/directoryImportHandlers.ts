@@ -88,6 +88,7 @@ const directoryImportHandlersFor = (deps: RestHandlerDependencies): Record<strin
           mail: deps.mail ?? null,
           runtime: deps.runtime,
           publicBaseUrl: deps.publicBaseUrl,
+          productName: deps.productName,
         })({ tenantId, email: row.email, roleId: role.id, createdAt: deps.runtime.nowIso() });
         if (!delivered.ok) {
           row.result = 'invalid';

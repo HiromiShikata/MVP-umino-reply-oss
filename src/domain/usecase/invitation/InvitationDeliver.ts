@@ -1,4 +1,5 @@
 import type { Invitation } from '../../entity/invitation/Invitation';
+import { productNameOf } from '../../policy/ProductName';
 import type { MailPort } from '../adapter-interface/MailPort';
 import type { RuntimePort } from '../adapter-interface/RuntimePort';
 import { failure, type Result, success } from '../Result';
@@ -6,8 +7,8 @@ import { failure, type Result, success } from '../Result';
 const INVITATION_LIFETIME_MILLISECONDS = 72 * 60 * 60 * 1000;
 type InvitationDraft = Omit<Invitation, 'tokenHash'>;
 
-export const invitationMailBody = (url: string): string =>
-  `Stellar Dune Reply に招待されました。次のリンクから 72 時間以内に参加してください。\n${url}\n`;
+export const invitationMailBody = (url: string, productName: string): string =>
+  `${productName} に招待されました。次のリンクから 72 時間以内に参加してください。\n${url}\n`;
 
 export const invitationPrepare =
   (runtime: RuntimePort) =>
@@ -38,7 +39,7 @@ export const invitationHash =
   });
 
 export const invitationSend =
-  (deps: { mail: MailPort | null; publicBaseUrl: string }) =>
+  (deps: { mail: MailPort | null; publicBaseUrl: string; productName?: string }) =>
   async (input: { email: string; token: string }): Promise<Result<void>> => {
     if (!deps.mail) return failure({ code: 'mail_failed' });
     try {
@@ -46,7 +47,7 @@ export const invitationSend =
         kind: 'invitation',
         to: input.email,
         subject: '招待のお知らせ',
-        body: invitationMailBody(`${deps.publicBaseUrl}/invitations/${input.token}`),
+        body: invitationMailBody(`${deps.publicBaseUrl}/invitations/${input.token}`, productNameOf(deps.productName)),
       });
     } catch (error) {
       console.error('invitation mail could not be sent', error);
@@ -56,7 +57,7 @@ export const invitationSend =
   };
 
 export const invitationDeliver =
-  (deps: { mail: MailPort | null; runtime: RuntimePort; publicBaseUrl: string }) =>
+  (deps: { mail: MailPort | null; runtime: RuntimePort; publicBaseUrl: string; productName?: string }) =>
   async (input: {
     tenantId: string;
     email: string;
@@ -65,7 +66,11 @@ export const invitationDeliver =
   }): Promise<Result<Invitation>> => {
     const prepared = invitationPrepare(deps.runtime)(input);
     const invitation = await invitationHash(deps.runtime)(prepared);
-    const result = await invitationSend({ mail: deps.mail, publicBaseUrl: deps.publicBaseUrl })({
+    const result = await invitationSend({
+      mail: deps.mail,
+      publicBaseUrl: deps.publicBaseUrl,
+      productName: deps.productName,
+    })({
       email: input.email,
       token: prepared.token,
     });

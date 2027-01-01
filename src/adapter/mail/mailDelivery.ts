@@ -16,6 +16,7 @@ export const mailDelivery = (input: {
   readonly sql: SqlClient;
   readonly runtime: RuntimePort;
   readonly operatorErrorTo?: string;
+  readonly productName?: string;
 }): { mail: MailPort; deliverQueued: () => Promise<void> } => {
   if (input.email) {
     if (!input.from) throw new Error('MAIL_FROM is required');
@@ -25,6 +26,7 @@ export const mailDelivery = (input: {
       sql: input.sql,
       runtime: input.runtime,
       operatorErrorTo: input.operatorErrorTo,
+      productName: input.productName,
     };
     return {
       mail: cloudflareEmailMailPort(deliveryInput),
@@ -36,6 +38,7 @@ export const mailDelivery = (input: {
           mail: cloudflareEmailMailPort(deliveryInput),
           runtime: input.runtime,
           publicBaseUrl: input.publicBaseUrl,
+          productName: input.productName,
         });
         let dispatchError: unknown;
         try {
