@@ -322,8 +322,6 @@ export interface PhoneSettingsDto {
   readonly receptionStartTime: string;
   readonly receptionEndTime: string;
   readonly greetingText: string;
-  readonly recordingConsentText: string;
-  readonly transcriptConsentText: string;
   readonly outOfHoursGuidance: string;
   readonly handoffDestination: string | null;
   readonly organizationId: string | null;

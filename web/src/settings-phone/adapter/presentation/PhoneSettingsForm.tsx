@@ -161,24 +161,6 @@ export const PhoneSettingsForm = ({
             onChange={(event) => onDraftChange({ ...draft, greetingText: event.target.value })}
           />
         </Label>
-        <Label className={FIELD_LABEL_CLASS}>
-          録音の同意
-          <textarea
-            className={TEXT_AREA_CLASS}
-            value={draft.recordingConsentText}
-            maxLength={500}
-            onChange={(event) => onDraftChange({ ...draft, recordingConsentText: event.target.value })}
-          />
-        </Label>
-        <Label className={FIELD_LABEL_CLASS}>
-          文字起こしの同意
-          <textarea
-            className={TEXT_AREA_CLASS}
-            value={draft.transcriptConsentText}
-            maxLength={500}
-            onChange={(event) => onDraftChange({ ...draft, transcriptConsentText: event.target.value })}
-          />
-        </Label>
         <div className="flex flex-col gap-2 text-[15px] font-bold text-text">
           用件の聞き取り
           <p className="m-0 rounded-lg border border-line bg-surface p-3 text-base font-normal">

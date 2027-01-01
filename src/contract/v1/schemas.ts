@@ -137,8 +137,6 @@ export const phoneSettingsSchema = z.object({
   receptionStartTime: z.string().regex(TIME_OF_DAY),
   receptionEndTime: z.string().regex(TIME_OF_DAY),
   greetingText: z.string().max(500),
-  recordingConsentText: z.string().max(500),
-  transcriptConsentText: z.string().max(500),
   outOfHoursGuidance: z.string().max(500),
   handoffDestination: z.string().trim().max(30).nullable(),
   organizationId: z.string().max(100).nullable().optional(),
