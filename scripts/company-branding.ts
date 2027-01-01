@@ -10,8 +10,6 @@ type ConfiguredBranding = { readonly name?: string; readonly logoSvg?: string };
 
 const trimmedOrEmpty = (value: string | undefined): string => value?.trim() ?? '';
 
-// The logo is embedded as an SVG data URL and is only ever used as an <img> source.
-// It is never inlined into the page, because the SVG is untrusted content.
 export const companyBrandingOf = (configured: ConfiguredBranding): CompanyBranding => {
   const name = trimmedOrEmpty(configured.name);
   const logoSvg = trimmedOrEmpty(configured.logoSvg);
