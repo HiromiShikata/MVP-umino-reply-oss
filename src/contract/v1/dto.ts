@@ -482,3 +482,23 @@ export type ApiErrorCode =
   | 'not_implemented'
   | 'invitation_unavailable'
   | 'mail_failed';
+
+export interface PhoneNumberPoolEntryDto {
+  readonly id: string;
+  readonly phoneNumber: string;
+  readonly providerNumberId: string;
+  readonly assignableFrom: string;
+  readonly assignedTenantId: string | null;
+  readonly cooldownUntil: string | null;
+}
+export interface PhoneNumberPoolListResponse {
+  readonly phoneNumbers: readonly PhoneNumberPoolEntryDto[];
+}
+export interface PhoneNumberPoolRegisterRequest {
+  readonly phoneNumber: string;
+  readonly providerNumberId: string;
+  readonly assignableFrom: string;
+}
+export interface PhoneNumberPoolEntryResponse {
+  readonly phoneNumber: PhoneNumberPoolEntryDto;
+}

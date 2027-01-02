@@ -18,6 +18,7 @@ import { d1RetentionRepository } from './adapter/repository/d1/D1RetentionReposi
 import { d1SqlClient } from './adapter/repository/d1/D1SqlClient';
 import { d1WebWidgetRepository } from './adapter/repository/d1/D1WebWidgetRepository';
 import { r2RecordingFileStore } from './adapter/repository/r2/R2RecordingFileStore';
+import { phoneNumberPoolEnabledOf } from './domain/entity/phone-number-pool/PhoneNumberPoolFlag';
 import { inquiryServiceStateOf } from './domain/entity/service-release/InquiryServiceState';
 import { DEFAULT_VISITOR_REQUESTS_PER_MINUTE } from './domain/policy/VisitorRequestRate';
 import { tenantRetentionPurge } from './domain/usecase/tenant/TenantRetentionPurge';
@@ -32,6 +33,7 @@ export interface Env extends PhoneEnv {
   readonly EMAIL?: EmailSendBinding;
   readonly MAIL_FROM?: string;
   readonly INQUIRY_SERVICE_STATE?: string;
+  readonly PHONE_NUMBER_POOL_ENABLED?: string;
   readonly OPERATOR_ERROR_MAIL_TO?: string;
 }
 
@@ -120,6 +122,7 @@ const handleFetch = async (request: Request, env: Env): Promise<Response> => {
     const app = createApp({
       sql,
       runtime,
+      phoneNumberPoolEnabled: phoneNumberPoolEnabledOf(env.PHONE_NUMBER_POOL_ENABLED ?? null),
       passwordHasher: webCryptoPasswordHasher(),
       secureCookies: true,
       answerEngine: reportingAnswerEngine({
