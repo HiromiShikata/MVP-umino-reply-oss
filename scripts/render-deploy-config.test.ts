@@ -104,6 +104,29 @@ describe('renderDeployConfig', () => {
     expect(result).toEqual({ ok: false, missing: ['PUBLIC_BASE_URL', 'OPENAI_API_KEY'] });
     expect(JSON.stringify(result)).not.toContain('reply.example.test');
   });
+
+  it('routes the Worker to the host name of the origin as a Custom Domain and turns the workers.dev URL off', () => {
+    const cases: ReadonlyArray<readonly [origin: string, hostName: string]> = [
+      ['https://reply.example.test', 'reply.example.test'],
+      ['https://reply.example.test/', 'reply.example.test'],
+      ['https://Reply.Example.Test/inquiry', 'reply.example.test'],
+    ];
+    for (const [origin, hostName] of cases) {
+      const result = renderDeployConfig(base, { ...completeEnvironment(), PUBLIC_BASE_URL: origin });
+      expect(result.ok, origin).toBe(true);
+      if (!result.ok) continue;
+      const production = (result.config as { env: { production: Record<string, unknown> } }).env.production;
+      expect(production, origin).toMatchObject({
+        routes: [{ pattern: hostName, custom_domain: true }],
+        workers_dev: false,
+      });
+    }
+  });
+
+  it('stops before any change when PUBLIC_BASE_URL is not a URL, and names only the variable', () => {
+    const result = renderDeployConfig(base, { ...completeEnvironment(), PUBLIC_BASE_URL: 'reply.example.test' });
+    expect(result).toEqual({ ok: false, missing: [], invalid: ['PUBLIC_BASE_URL'] });
+  });
 });
 
 const runRenderScript = (directory: string, environment: Record<string, string>) => {

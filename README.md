@@ -100,15 +100,22 @@ shipped does not run them until you change that setting.
 
 The repository ships a sample service. The product name, the public origin, the sender, the Worker and database names,
 the database ID, the bucket and the inquiry service state come from the deployment environment, never from the code.
-Without a product name the sample name `Stellar Dune Reply` is shown.
+The product name is required for a production deployment. The sample name `Stellar Dune Reply` is shown only by a local start, when no product name is set.
 
 `.github/workflows/deploy-production.yml` deploys the production environment. It runs only when someone starts it by
 hand (`workflow_dispatch`) on `main`, and it uses the GitHub environment `production`. Its steps are:
 
 1. Write `wrangler.production.jsonc` from the values below. The file is created for that run only and is never committed.
-   If a value is missing, the run stops before it changes anything and names the missing variable or secret.
+   If a value is missing or `PUBLIC_BASE_URL` is not a URL, the run stops before it changes anything and names the missing
+   or invalid variable or secret.
 2. Check the rendered configuration with `scripts/check-deploy-config.ts`.
-3. Apply the D1 migrations, build the web app, deploy the Worker and set the Worker secrets.
+3. Apply the D1 migrations, build the web app, deploy the Worker on the host name of `PUBLIC_BASE_URL` as a Custom Domain,
+   and set the Worker secrets.
+
+The host name of `PUBLIC_BASE_URL` is a Custom Domain of the Worker. Cloudflare creates the DNS record and the certificate
+for that host name when the Worker is deployed with it. The host name must be in a zone that the account owns, must have no
+existing CNAME record, and must not be a wildcard. The workers.dev URL of the Worker is turned off, so the service is reached
+only through that host name.
 
 Before the first run, create the D1 database and the R2 bucket, then put their names and the database ID in the
 `production` environment. The workflow does not create them:
@@ -120,29 +127,29 @@ npx wrangler r2 bucket create <R2_BUCKET_NAME>
 
 ### Variables of the `production` environment
 
-| Name                    | Meaning                                                                                                                                                      |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `WORKER_NAME`           | Name of the Worker                                                                                                                                           |
-| `PRODUCT_NAME`          | Name shown on screens, in the page title, in mail and in the widget. Optional; the sample name is used when absent                                           |
-| `PUBLIC_BASE_URL`       | HTTPS origin of the Worker, for example `https://reply.example.com`                                                                                          |
-| `MAIL_FROM`             | Sender address on a domain onboarded to Cloudflare Email Service                                                                                             |
-| `INQUIRY_SERVICE_STATE` | `released` to enable the inquiry features, `unreleased` otherwise                                                                                            |
-| `D1_DATABASE_NAME`      | Name of the D1 database                                                                                                                                      |
-| `D1_DATABASE_ID`        | ID of the D1 database printed by `wrangler d1 create`                                                                                                        |
-| `R2_BUCKET_NAME`        | Name of the R2 bucket that keeps call recordings                                                                                                             |
-| `GOOGLE_CLIENT_ID`      | Required. Google client ID for Google sign-in                                                                                                                |
-| `COMPANY_NAME`          | Required. Company name shown on the login and invitation screens, and as their logo text. A local start shows the sample company name                        |
-| `COMPANY_LOGO_SVG`      | Required. Text of the company logo as an SVG file (at most 48 KB). It is shown only as an `<img>` source, never inlined. A local start shows the sample logo |
+| Name                    | Meaning                                                                                                                                                           |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WORKER_NAME`           | Name of the Worker                                                                                                                                                |
+| `PRODUCT_NAME`          | Required. Name shown on screens, in the page title, in mail and in the widget. A local start shows the sample name when absent                                    |
+| `PUBLIC_BASE_URL`       | HTTPS origin of the Worker, for example `https://reply.example.com`. Its host name becomes the Custom Domain of the Worker, and the workers.dev URL is turned off |
+| `MAIL_FROM`             | Sender address on a domain onboarded to Cloudflare Email Service                                                                                                  |
+| `INQUIRY_SERVICE_STATE` | `released` to enable the inquiry features, `unreleased` otherwise                                                                                                 |
+| `D1_DATABASE_NAME`      | Name of the D1 database                                                                                                                                           |
+| `D1_DATABASE_ID`        | ID of the D1 database printed by `wrangler d1 create`                                                                                                             |
+| `R2_BUCKET_NAME`        | Name of the R2 bucket that keeps call recordings                                                                                                                  |
+| `GOOGLE_CLIENT_ID`      | Required. Google client ID for Google sign-in                                                                                                                     |
+| `COMPANY_NAME`          | Required. Company name shown on the login and invitation screens, and as their logo text. A local start shows the sample company name                             |
+| `COMPANY_LOGO_SVG`      | Required. Text of the company logo as an SVG file (at most 48 KB). It is shown only as an `<img>` source, never inlined. A local start shows the sample logo      |
 
 ### Secrets of the `production` environment
 
-| Name                     | Meaning                                                                           |
-| ------------------------ | --------------------------------------------------------------------------------- |
-| `CLOUDFLARE_API_TOKEN`   | Cloudflare API token allowed to migrate D1, deploy the Worker and set its secrets |
-| `CLOUDFLARE_ACCOUNT_ID`  | Cloudflare account ID                                                             |
-| `OPERATOR_ERROR_MAIL_TO` | Address that receives operator error mail                                         |
-| `OPENAI_API_KEY`         | API key for the answer features                                                   |
-| `TWILIO_AUTH_TOKEN`      | Auth token for the phone route                                                    |
+| Name                     | Meaning                                                                                                                                                                                                                       |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`   | Cloudflare API token allowed to migrate D1, deploy the Worker with its Custom Domain and set its secrets. The Custom Domain needs one of the Workers permissions `Workers Scripts Write`, `Workers Editor` or `Workers Admin` |
+| `CLOUDFLARE_ACCOUNT_ID`  | Cloudflare account ID                                                                                                                                                                                                         |
+| `OPERATOR_ERROR_MAIL_TO` | Address that receives operator error mail                                                                                                                                                                                     |
+| `OPENAI_API_KEY`         | API key for the answer features                                                                                                                                                                                               |
+| `TWILIO_AUTH_TOKEN`      | Auth token for the phone route                                                                                                                                                                                                |
 
 ### Registering the tenant data
 

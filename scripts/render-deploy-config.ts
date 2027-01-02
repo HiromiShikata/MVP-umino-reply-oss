@@ -44,15 +44,26 @@ const present = (environment: Environment, name: string): string | undefined => 
   return value === undefined || value === '' ? undefined : value;
 };
 
-export const renderDeployConfig = (
-  base: BaseWranglerConfig,
-  environment: Environment,
-): { readonly ok: true; readonly config: object } | { readonly ok: false; readonly missing: readonly string[] } => {
+export type RenderDeployConfigResult =
+  | { readonly ok: true; readonly config: object }
+  | { readonly ok: false; readonly missing: readonly string[]; readonly invalid?: readonly string[] };
+
+const hostNameOf = (publicBaseUrl: string): string | undefined => {
+  try {
+    return new URL(publicBaseUrl).hostname;
+  } catch {
+    return undefined;
+  }
+};
+
+export const renderDeployConfig = (base: BaseWranglerConfig, environment: Environment): RenderDeployConfigResult => {
   const missing = [...REQUIRED_DEPLOY_VARIABLES, ...REQUIRED_DEPLOY_SECRETS].filter(
     (name) => present(environment, name) === undefined,
   );
   if (missing.length > 0) return { ok: false, missing };
   const value = (name: (typeof REQUIRED_DEPLOY_VARIABLES)[number]): string => present(environment, name) ?? '';
+  const hostName = hostNameOf(value('PUBLIC_BASE_URL'));
+  if (hostName === undefined) return { ok: false, missing: [], invalid: ['PUBLIC_BASE_URL'] };
   const production = {
     name: value('WORKER_NAME'),
     vars: {
@@ -63,6 +74,8 @@ export const renderDeployConfig = (
       INQUIRY_SERVICE_STATE: value('INQUIRY_SERVICE_STATE'),
       GOOGLE_CLIENT_ID: value('GOOGLE_CLIENT_ID'),
     },
+    routes: [{ pattern: hostName, custom_domain: true }],
+    workers_dev: false,
     send_email: base.env.production.send_email,
     durable_objects: base.env.production.durable_objects,
     r2_buckets: [{ binding: 'RECORDINGS', bucket_name: value('R2_BUCKET_NAME') }],
@@ -84,7 +97,8 @@ const main = (): void => {
   const rendered = renderDeployConfig(base, process.env);
   if (!rendered.ok) {
     for (const name of rendered.missing) console.error(`missing value: ${name}`);
-    console.error('render-deploy-config: nothing was changed because values are missing.');
+    for (const name of rendered.invalid ?? []) console.error(`invalid value: ${name}`);
+    console.error('render-deploy-config: nothing was changed because values are missing or invalid.');
     process.exitCode = 1;
     return;
   }
