@@ -140,7 +140,12 @@ describe('application inquiry service release states', () => {
         if (path.includes('/caller-companies'))
           return Response.json({
             callerCompanies: [
-              { id: 'company-a', name: 'Blue Comet', industryId: null, phoneNumbers: ['+81312340000', '+81312340001'] },
+              {
+                id: 'company-a',
+                name: 'Blue Comet',
+                industryId: 'industry-a',
+                phoneNumbers: ['+81312340000', '+81312340001'],
+              },
             ],
           });
         if (path.includes('/industries'))

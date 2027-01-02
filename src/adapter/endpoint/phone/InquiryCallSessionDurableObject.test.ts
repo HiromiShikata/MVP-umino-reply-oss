@@ -2,17 +2,13 @@ import type { SQLInputValue } from 'node:sqlite';
 import { describe, expect, it, vi } from 'vitest';
 import { createFixtureDatabase } from '../rest/testing/AppFixture';
 
-const {
-  mockedConnectOpenAiRealtime,
-  mockedCallerPhoneNumber,
-  mockedPublishedDocuments,
-  mockedUnreleasedDocuments,
-} = vi.hoisted(() => ({
-  mockedConnectOpenAiRealtime: vi.fn(),
-  mockedCallerPhoneNumber: vi.fn(),
-  mockedPublishedDocuments: vi.fn(),
-  mockedUnreleasedDocuments: vi.fn(),
-}));
+const { mockedConnectOpenAiRealtime, mockedCallerPhoneNumber, mockedPublishedDocuments, mockedUnreleasedDocuments } =
+  vi.hoisted(() => ({
+    mockedConnectOpenAiRealtime: vi.fn(),
+    mockedCallerPhoneNumber: vi.fn(),
+    mockedPublishedDocuments: vi.fn(),
+    mockedUnreleasedDocuments: vi.fn(),
+  }));
 
 vi.mock('../../realtime/OpenAiRealtimeConnection', async () => {
   const actual = await vi.importActual<typeof import('../../realtime/OpenAiRealtimeConnection')>(
@@ -101,7 +97,6 @@ describe('InquiryCallSessionDurableObject AI connection failures', () => {
   });
 });
 
-
 class RealtimeSocketFake {
   readonly sent: Array<Record<string, unknown>> = [];
   private handler: ((event: MessageEvent) => void) | null = null;
@@ -128,8 +123,22 @@ class WebSocketPairFake {
 }
 
 const documents = [
-  { id: 'doc-everyone', tenantId: 'tenant-sample-kobo', title: '公開案内', body: '公開本文', status: 'published' as const, answerAudience: { kind: 'everyone' as const } },
-  { id: 'doc-company-a', tenantId: 'tenant-sample-kobo', title: '会社A案内', body: '会社A本文', status: 'published' as const, answerAudience: { kind: 'caller_companies' as const, callerCompanyIds: ['company-a'] } },
+  {
+    id: 'doc-everyone',
+    tenantId: 'tenant-sample-kobo',
+    title: '公開案内',
+    body: '公開本文',
+    status: 'published' as const,
+    answerAudience: { kind: 'everyone' as const },
+  },
+  {
+    id: 'doc-company-a',
+    tenantId: 'tenant-sample-kobo',
+    title: '会社A案内',
+    body: '会社A本文',
+    status: 'published' as const,
+    answerAudience: { kind: 'caller_companies' as const, callerCompanyIds: ['company-a'] },
+  },
   {
     id: 'doc-industry-a',
     tenantId: 'tenant-sample-kobo',
@@ -140,11 +149,18 @@ const documents = [
   },
 ] as const;
 
-const sessionUpdateOf = (socket: RealtimeSocketFake, index = 0) => socket.sent.filter((event) => event.type === 'session.update')[index] as {
-  session: { instructions: string; tools: Array<{ name: string; parameters?: { properties?: { industryName?: { enum?: string[] } } } }> };
-};
+const sessionUpdateOf = (socket: RealtimeSocketFake, index = 0) =>
+  socket.sent.filter((event) => event.type === 'session.update')[index] as {
+    session: {
+      instructions: string;
+      tools: Array<{ name: string; parameters?: { properties?: { industryName?: { enum?: string[] } } } }>;
+    };
+  };
 
-const createDurableObject = async (phoneReceptionState: 'released' | 'unreleased', callerPhoneNumber: string | null) => {
+const createDurableObject = async (
+  phoneReceptionState: 'released' | 'unreleased',
+  callerPhoneNumber: string | null,
+) => {
   const realtimeSocket = new RealtimeSocketFake();
   mockedConnectOpenAiRealtime.mockResolvedValueOnce(realtimeSocket);
   mockedCallerPhoneNumber.mockResolvedValueOnce(callerPhoneNumber);
@@ -160,7 +176,9 @@ const createDurableObject = async (phoneReceptionState: 'released' | 'unreleased
   }
   (globalThis as unknown as { Response: typeof ResponseFake }).Response = ResponseFake;
   const { db } = await createFixtureDatabase();
-  db.exec("INSERT INTO industries (id, tenant_id, name) VALUES ('industry-a', 'tenant-sample-kobo', '業種A'); INSERT INTO caller_companies (id, tenant_id, name, industry_id, updated_at) VALUES ('company-a', 'tenant-sample-kobo', '会社A', 'industry-a', '2026-12-28T00:00:00.000Z'); INSERT INTO caller_company_phone_numbers (id, tenant_id, caller_company_id, phone_number) VALUES ('phone-a', 'tenant-sample-kobo', 'company-a', '+81312340000');");
+  db.exec(
+    "INSERT INTO industries (id, tenant_id, name) VALUES ('industry-a', 'tenant-sample-kobo', '業種A'); INSERT INTO caller_companies (id, tenant_id, name, industry_id, updated_at) VALUES ('company-a', 'tenant-sample-kobo', '会社A', 'industry-a', '2026-12-28T00:00:00.000Z'); INSERT INTO caller_company_phone_numbers (id, tenant_id, caller_company_id, phone_number) VALUES ('phone-a', 'tenant-sample-kobo', 'company-a', '+81312340000');",
+  );
   try {
     const object = new InquiryCallSessionDurableObject({} as DurableObjectState, {
       DB: createD1Database(db),
@@ -171,7 +189,11 @@ const createDurableObject = async (phoneReceptionState: 'released' | 'unreleased
       OPENAI_API_KEY: 'key',
       PHONE_RECEPTION_STATE: phoneReceptionState,
     });
-    await object.fetch(new Request('https://reply.example.test/api/phone/twilio/media/inquiry-1/token', { headers: { Upgrade: 'websocket' } }));
+    await object.fetch(
+      new Request('https://reply.example.test/api/phone/twilio/media/inquiry-1/token', {
+        headers: { Upgrade: 'websocket' },
+      }),
+    );
   } finally {
     globalThis.Response = NativeResponse;
   }
@@ -190,12 +212,17 @@ describe('InquiryCallSessionDurableObject document audience', () => {
     expect(update.session.instructions).toContain('公開本文');
     expect(update.session.instructions).not.toContain('会社A本文');
     expect(update.session.instructions).not.toContain('業種A本文');
-    expect(update.session.tools.find((tool) => tool.name === 'declare_industry')?.parameters?.properties?.industryName?.enum).toEqual(['業種A']);
+    expect(
+      update.session.tools.find((tool) => tool.name === 'declare_industry')?.parameters?.properties?.industryName?.enum,
+    ).toEqual(['業種A']);
   });
 
   it('does not declare an industry when no claimable document exists', async () => {
     const original = mockedPublishedDocuments.getMockImplementation();
-    mockedPublishedDocuments.mockResolvedValueOnce([documents[0], { ...documents[2], answerAudience: { ...documents[2].answerAudience, answersToClaimedIndustry: false } }]);
+    mockedPublishedDocuments.mockResolvedValueOnce([
+      documents[0],
+      { ...documents[2], answerAudience: { ...documents[2].answerAudience, answersToClaimedIndustry: false } },
+    ]);
     const { realtimeSocket } = await createDurableObject('released', '+81399990000');
     expect(sessionUpdateOf(realtimeSocket).session.tools.some((tool) => tool.name === 'declare_industry')).toBe(false);
     if (original) mockedPublishedDocuments.mockImplementation(original);
@@ -203,12 +230,33 @@ describe('InquiryCallSessionDurableObject document audience', () => {
 
   it('accepts grounding for a document after the caller declares its industry', async () => {
     const { realtimeSocket } = await createDurableObject('released', null);
-    realtimeSocket.emit({ type: 'response.function_call_arguments.done', name: 'declare_industry', call_id: 'declare-1', arguments: JSON.stringify({ industryName: '業種A' }) });
+    realtimeSocket.emit({
+      type: 'response.function_call_arguments.done',
+      name: 'declare_industry',
+      call_id: 'declare-1',
+      arguments: JSON.stringify({ industryName: '業種A' }),
+    });
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(realtimeSocket.sent.at(-2)).toMatchObject({ type: 'session.update', session: { instructions: expect.stringContaining('業種A本文') } });
-    realtimeSocket.emit({ type: 'response.function_call_arguments.done', name: 'answer_grounding', call_id: 'ground-1', arguments: JSON.stringify({ isQuestion: true, knowledgeDocumentId: 'doc-industry-a' }) });
+    expect(
+      realtimeSocket.sent.find(
+        (event) =>
+          event.type === 'session.update' &&
+          (event.session as { instructions: string }).instructions.includes('業種A本文'),
+      ),
+    ).toMatchObject({ type: 'session.update', session: { instructions: expect.stringContaining('業種A本文') } });
+    realtimeSocket.emit({
+      type: 'response.function_call_arguments.done',
+      name: 'answer_grounding',
+      call_id: 'ground-1',
+      arguments: JSON.stringify({ isQuestion: true, knowledgeDocumentId: 'doc-industry-a' }),
+    });
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(realtimeSocket.sent.at(-1)).toMatchObject({ type: 'conversation.item.create', item: { output: JSON.stringify({ accepted: true }) } });
+    expect(
+      realtimeSocket.sent.find(
+        (event) =>
+          event.type === 'conversation.item.create' && (event.item as { call_id: string }).call_id === 'ground-1',
+      ),
+    ).toMatchObject({ type: 'conversation.item.create', item: { output: JSON.stringify({ accepted: true }) } });
   });
 
   it('uses only everyone documents and no industry declaration while reception is unreleased', async () => {

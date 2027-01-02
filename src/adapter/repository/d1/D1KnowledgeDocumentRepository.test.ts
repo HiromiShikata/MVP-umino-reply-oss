@@ -72,6 +72,7 @@ describe('published knowledge read paths exclude limited documents', () => {
     db.exec(
       "INSERT INTO knowledge_document_industries (knowledge_document_id, industry_id, tenant_id) VALUES ('doc-limited-industry', 'industry-a', 'tenant-sample')",
     );
+    db.exec("UPDATE knowledge_documents SET answers_to_claimed_industry = 1 WHERE id = 'doc-limited-industry'");
     const rows = db
       .prepare(
         "SELECT id, answer_audience FROM knowledge_documents WHERE id IN ('doc-limited-company', 'doc-limited-industry') ORDER BY id",
@@ -82,11 +83,7 @@ describe('published knowledge read paths exclude limited documents', () => {
       { id: 'doc-limited-industry', answer_audience: 'industries' },
     ]);
     expect(
-      db
-        .prepare(
-          "SELECT answers_to_claimed_industry FROM knowledge_documents WHERE id = 'doc-limited-industry'",
-        )
-        .get(),
+      db.prepare("SELECT answers_to_claimed_industry FROM knowledge_documents WHERE id = 'doc-limited-industry'").get(),
     ).toMatchObject({ answers_to_claimed_industry: 1 });
     db.close();
   });

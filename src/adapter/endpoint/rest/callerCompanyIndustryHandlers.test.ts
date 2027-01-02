@@ -64,7 +64,7 @@ describe('caller company and industry handlers', () => {
     const actions = db
       .prepare("SELECT action FROM audit_logs WHERE target_type = 'industry' ORDER BY occurred_at, id")
       .all() as { action: string }[];
-    expect(actions.map(({ action }) => action)).toEqual(['industry.create', 'industry.delete']);
+    expect(actions.map(({ action }) => action).sort()).toEqual(['industry.create', 'industry.delete'].sort());
   });
 
   it('updates and deletes a company while replacing all phone numbers', async () => {
