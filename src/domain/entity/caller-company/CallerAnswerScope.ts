@@ -49,11 +49,12 @@ export const selectAnswerableDocuments = (input: CallerAnswerScopeInput): Answer
     if (document.audience.kind === 'caller_companies') {
       return matched !== null && document.audience.callerCompanyIds.includes(matched.callerCompanyId);
     }
-    if (document.audience.answersToClaimedIndustry && input.claimedIndustryId !== null) {
-      return document.audience.industryIds.includes(input.claimedIndustryId);
-    }
-    return (
-      matched !== null && matched.industryId !== null && document.audience.industryIds.includes(matched.industryId)
-    );
+    const matchesRegisteredIndustry =
+      matched !== null && matched.industryId !== null && document.audience.industryIds.includes(matched.industryId);
+    const matchesClaimedIndustry =
+      document.audience.answersToClaimedIndustry &&
+      input.claimedIndustryId !== null &&
+      document.audience.industryIds.includes(input.claimedIndustryId);
+    return matchesRegisteredIndustry || matchesClaimedIndustry;
   });
 };
