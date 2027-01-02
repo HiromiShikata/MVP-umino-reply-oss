@@ -6,12 +6,14 @@ import { phoneNumberPoolList } from '../../../domain/usecase/phone-number-pool/P
 import { phoneNumberPoolRegister } from '../../../domain/usecase/phone-number-pool/PhoneNumberPoolRegister';
 import { phoneNumberReclaim } from '../../../domain/usecase/phone-number-pool/PhoneNumberReclaim';
 import { webCryptoRuntime } from '../../crypto/WebCryptoRuntime';
+import { handleTwilioVoiceWebhook } from '../../endpoint/phone/twilioVoiceWebhook';
 import {
   createFixtureDatabase,
   TENANT_SAMPLE_KOBO,
   USER_OWNER,
   USER_SUPER_ADMIN,
 } from '../../endpoint/rest/testing/AppFixture';
+import { computeTwilioSignature } from '../../telephony/twilio/TwilioRequestSignature';
 import { nodeSqliteClient } from '../sqlite/NodeSqliteClient';
 import { d1AuditLogRepository } from './D1AuditLogRepository';
 import { d1PhoneLineRepository } from './D1PhoneLineRepository';
@@ -196,5 +198,43 @@ describe('operator-only registration and listing of the pool (use case level)', 
     expect(await t.registerAuditCount()).toBe(1);
     const listed = await phoneNumberPoolList({ phoneNumberPoolRepository: t.repo })(operator);
     expect(listed.ok && listed.value.map((r) => r.entry.phoneNumber)).toEqual(['+815000000001']);
+  });
+});
+
+describe('criterion 5: inbound calls to a reclaimed number are rejected', () => {
+  it('a validly signed call to the number connects before reclaim and is rejected with Reject after reclaim', async () => {
+    const t = await setup();
+    await t.registerNumber('+815000000001');
+    const assigned = await t.assign({ tenantId: 'tenant-b', consent: consent() });
+    if (!assigned.ok || assigned.value.status !== 'assigned') throw new Error('unexpected');
+
+    const authToken = 'test-auth-token';
+    const url = 'https://reply.example.test/api/phone/twilio/voice';
+    const inbound = async (to: string) => {
+      const params = { To: to, From: '+810000000099', CallSid: 'CA-inbound-1' };
+      const signature = await computeTwilioSignature({ url, params, authToken });
+      return handleTwilioVoiceWebhook({
+        url,
+        params,
+        signature,
+        authToken,
+        startCall: async (callParams) =>
+          (await t.lineOf(callParams.To ?? '')) === null ? null : 'wss://reply.example.test/media',
+      });
+    };
+
+    expect(await inbound('+815000000001')).toEqual({
+      status: 200,
+      contentType: 'text/xml',
+      body: '<Response><Connect><Stream url="wss://reply.example.test/media" /></Connect></Response>',
+    });
+
+    await t.reclaim('tenant-b', USER_OWNER);
+
+    expect(await inbound('+815000000001')).toEqual({
+      status: 200,
+      contentType: 'text/xml',
+      body: '<Response><Reject/></Response>',
+    });
   });
 });
