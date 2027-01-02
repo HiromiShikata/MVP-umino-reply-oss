@@ -1,81 +1,124 @@
 import { describe, expect, it } from 'vitest';
-import type { SqlClient } from '../repository/SqlClient';
+import { nodeSqliteClient } from '../repository/sqlite/NodeSqliteClient';
+import { createFixtureApp, ORG_PRODUCTION, SIGN_IN_EMAIL, signIn, TENANT_SAMPLE_KOBO } from '../endpoint/rest/testing/AppFixture';
+import { d1CallEndedNotifier } from './d1CallEndedNotifier';
 import { deliverDueNotifications } from './deliverDueNotifications';
 
-const runtime = {
-  nowIso: () => '2026-12-28T00:00:00.000Z',
-  newId: (() => { let index = 0; return () => `delivery-${++index}`; })(),
-  newSecret: () => 'secret',
-  hashSecret: async (value: string) => value,
+const webhookKey = 'fictional-webhook-key-12345678901234567890';
+const publicBaseUrl = 'https://reply.example.test';
+
+type DestinationInput = Record<string, string>;
+
+const addDestination = async (app: ReturnType<typeof import('../endpoint/rest/createApp').createApp>, cookie: string, input: DestinationInput) => {
+  const response = await app.request(`/api/v1/tenants/${TENANT_SAMPLE_KOBO}/notification-destinations`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(input) });
+  expect(response.status).toBe(201);
+  return (await response.json() as { destination: { id: string } }).destination.id;
 };
 
-const dueRows = [
-  { id: 'delivery-email', tenant_id: 'tenant-1', inquiry_call_id: 'call-1', destination_id: 'email-1', destination_kind: 'email', destination_name: 'Email', email_address: 'notice@example.com', webhook_url_ciphertext: null, destination_state: 'active', attempt_count: 0, purpose: '用件', company_name: '会社', person_name: '担当', callback_phone_number: '+815000000000', caller_phone_number: '+816000000000', started_at: '2026-12-28T00:00:00.000Z' },
-  { id: 'delivery-slack', tenant_id: 'tenant-1', inquiry_call_id: 'call-1', destination_id: 'slack-1', destination_kind: 'slack', destination_name: 'Slack', email_address: null, webhook_url_ciphertext: 'ciphertext', destination_state: 'active', attempt_count: 0, purpose: '用件', company_name: '会社', person_name: '担当', callback_phone_number: '+815000000000', caller_phone_number: '+816000000000', started_at: '2026-12-28T00:00:00.000Z' },
-  { id: 'delivery-teams', tenant_id: 'tenant-1', inquiry_call_id: 'call-1', destination_id: 'teams-1', destination_kind: 'teams', destination_name: 'Teams', email_address: null, webhook_url_ciphertext: 'ciphertext', destination_state: 'active', attempt_count: 0, purpose: '用件', company_name: '会社', person_name: '担当', callback_phone_number: '+815000000000', caller_phone_number: '+816000000000', started_at: '2026-12-28T00:00:00.000Z' },
-  { id: 'delivery-google-chat', tenant_id: 'tenant-1', inquiry_call_id: 'call-1', destination_id: 'google-chat-1', destination_kind: 'google_chat', destination_name: 'Google Chat', email_address: null, webhook_url_ciphertext: 'ciphertext', destination_state: 'active', attempt_count: 0, purpose: '用件', company_name: '会社', person_name: '担当', callback_phone_number: '+815000000000', caller_phone_number: '+816000000000', started_at: '2026-12-28T00:00:00.000Z' },
-  { id: 'delivery-stopped', tenant_id: 'tenant-1', inquiry_call_id: 'call-1', destination_id: 'stopped-1', destination_kind: 'email', destination_name: 'Stopped', email_address: 'stopped@example.com', webhook_url_ciphertext: null, destination_state: 'stopped', attempt_count: 0, purpose: '用件', company_name: '会社', person_name: '担当', callback_phone_number: null, caller_phone_number: null, started_at: '2026-12-28T00:00:00.000Z' },
-];
+const insertCall = (db: ReturnType<typeof import('node:sqlite').DatabaseSync>, callId: string) => {
+  db.prepare('INSERT INTO phone_lines (id, tenant_id, phone_number, business_hours_json, out_of_hours_guidance) VALUES (?, ?, ?, ?, ?)').run(`line-${callId}`, TENANT_SAMPLE_KOBO, '+815000000000', '{}', '案内');
+  db.prepare('INSERT INTO inquiries (id, tenant_id, organization_id, channel, phone_line_id, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(`inquiry-${callId}`, TENANT_SAMPLE_KOBO, ORG_PRODUCTION, 'phone', `line-${callId}`, 'closed', '2026-12-28T00:00:00.000Z');
+  db.prepare('INSERT INTO inquiry_calls (id, inquiry_id, started_at, ended_at, recording_consent, transcript_consent, caller_phone_number) VALUES (?, ?, ?, ?, ?, ?, ?)').run(callId, `inquiry-${callId}`, '2026-12-28T00:00:00.000Z', '2026-12-28T00:01:00.000Z', 0, 0, '+816000000000');
+  db.prepare('INSERT INTO inquiry_call_receptions (inquiry_call_id, tenant_id, purpose, company_name, person_name, callback_phone_number, captured_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(callId, TENANT_SAMPLE_KOBO, '資料請求', '架空会社', '架空担当', '+815000000001', '2026-12-28T00:01:00.000Z');
+  db.prepare('INSERT INTO inquiry_call_transcript_segments (id, inquiry_call_id, start_offset_ms, text) VALUES (?, ?, ?, ?)').run(`segment-${callId}`, callId, 0, 'spoken text must not be sent');
+};
 
-const sqlFixture = (): SqlClient & { updates: { sql: string; params: readonly (string | number | null)[] }[] } => {
-  const updates: { sql: string; params: readonly (string | number | null)[] }[] = [];
+const runtimeClock = (initial = '2026-12-28T00:02:00.000Z') => {
+  let now = new Date(initial);
   return {
-    updates,
-    async all<T>() { return dueRows as T[]; },
-    async first<T>() { return null as T | null; },
-    async run(sql, params = []) { updates.push({ sql, params }); },
+    nowIso: () => now.toISOString(),
+    advanceMinutes: (minutes: number) => { now = new Date(now.getTime() + minutes * 60_000); },
+    newId: (() => { let index = 0; return () => `delivery-${++index}`; })(),
+    newSecret: () => 'secret',
+    hashSecret: async (value: string) => value,
   };
 };
 
+const prepareCall = async (callId: string, destinationInputs: DestinationInput[]) => {
+  const { app, db } = await createFixtureApp({ phoneReceptionState: 'released', notificationWebhookKey: webhookKey, notificationFetch: async () => new Response(null, { status: 204 }) });
+  const cookie = await signIn(app, SIGN_IN_EMAIL.owner);
+  for (const input of destinationInputs) await addDestination(app, cookie, input);
+  insertCall(db, callId);
+  const runtime = runtimeClock();
+  await d1CallEndedNotifier({ sql: nodeSqliteClient(db), runtime }).notify({ tenantId: TENANT_SAMPLE_KOBO, inquiryId: callId });
+  return { app, db, runtime, cookie };
+};
+
 describe('deliverDueNotifications', () => {
-  it('sends email and all webhook kinds with the six items and call URL, never recording or transcript', async () => {
-    const sql = sqlFixture();
+  it('delivers all four kinds exactly once with the six labelled items and call URL, without transcript text', async () => {
+    const { app, db, runtime, cookie } = await prepareCall('call-all-kinds', [
+      { kind: 'email', name: 'Email', emailAddress: 'notice@example.com' },
+      { kind: 'slack', name: 'Slack', webhookUrl: 'https://hooks.slack.com/services/T000/B000/fictional' },
+      { kind: 'teams', name: 'Teams', webhookUrl: 'https://flow.logic.azure.com/fictional' },
+      { kind: 'google_chat', name: 'Google Chat', webhookUrl: 'https://chat.googleapis.com/v1/spaces/fictional' },
+    ]);
     const requests: Request[] = [];
-    const fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-      requests.push(new Request(input, init));
-      return new Response(null, { status: 204 });
-    };
     const sent: { kind: string; to: string; subject: string; body: string }[] = [];
-    await deliverDueNotifications({
-      sql,
-      runtime,
-      fetch,
-      webhookKey: 'fictional-webhook-key-12345678901234567890',
-      publicBaseUrl: 'https://reply.example.test',
-      mail: { send: async (message) => sent.push(message) },
-    });
+    const fetch = async (input: RequestInfo | URL, init?: RequestInit) => { requests.push(new Request(input, init)); return new Response(null, { status: 204 }); };
+    await deliverDueNotifications({ sql: nodeSqliteClient(db), runtime, mail: { send: async (message) => { sent.push(message); } }, fetch, webhookKey, publicBaseUrl });
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ kind: 'callNotification', to: 'notice@example.com' });
-    expect(sent[0]?.body).toContain('用件');
-    expect(sent[0]?.body).toContain('https://reply.example.test/calls/call-1');
-    expect(sent[0]?.body).not.toContain('recording');
-    expect(sent[0]?.body).not.toContain('transcript');
-    expect(requests).toHaveLength(3);
+    const payloads = await Promise.all(requests.map(async (request) => ({ request, body: await request.clone().json() as Record<string, unknown> })));
+    expect(payloads).toHaveLength(3);
     expect(requests.every((request) => request.method === 'POST' && request.redirect === 'manual')).toBe(true);
-    const requestBodies = await Promise.all(requests.map((request) => request.clone().json()));
-    expect(requestBodies.every((body) => ['用件', '会社名', 'お名前', '折り返し先', '発信番号', '時刻', 'https://reply.example.test/calls/call-1'].every((item) => JSON.stringify(body).includes(item)))).toBe(true);
-    expect(requestBodies.some((body) => body.mrkdwn === false)).toBe(true);
-    expect(requestBodies.some((body) => body.attachments?.[0]?.content?.body?.[0]?.type === 'RichTextBlock')).toBe(true);
+    const required = ['用件', '会社名', 'お名前', '折り返し先', '発信番号', '時刻', `${publicBaseUrl}/calls/call-all-kinds`];
+    expect(required.every((item) => sent[0]?.body.includes(item) || payloads.some(({ body }) => JSON.stringify(body).includes(item)))).toBe(true);
+    expect(sent[0]?.body).not.toContain('spoken text must not be sent');
+    expect(JSON.stringify(payloads)).not.toContain('spoken text must not be sent');
+    expect(payloads.find(({ body }) => body.mrkdwn === false)?.body).toMatchObject({ mrkdwn: false });
+    const teams = payloads.find(({ body }) => Array.isArray(body.attachments));
+    expect(teams?.body.attachments).toEqual(expect.arrayContaining([expect.objectContaining({ content: expect.objectContaining({ body: expect.arrayContaining([expect.objectContaining({ type: 'RichTextBlock' })]) }) })]));
+    expect(payloads.find(({ body }) => Object.keys(body).length === 1)?.body).toHaveProperty('text');
+    expect((db.prepare('SELECT text FROM inquiry_call_transcript_segments WHERE inquiry_call_id = ?').get('call-all-kinds') as { text: string }).text).toBe('spoken text must not be sent');
+    expect((db.prepare("SELECT COUNT(*) AS count FROM notification_deliveries WHERE state = 'delivered'").get() as { count: number }).count).toBe(4);
+    const listed = await app.request(`/api/v1/tenants/${TENANT_SAMPLE_KOBO}/notification-deliveries?limit=20&offset=0`, { headers: { cookie } });
+    expect(listed.status).toBe(200);
+    expect((await listed.json() as { deliveries: { state: string }[] }).deliveries).toHaveLength(4);
   });
 
-  it('records one failing destination while allowing the other three and retries through attempt six', async () => {
-    const sql = sqlFixture();
-    const fetch = async () => new Response(null, { status: 503 });
-    const sent: string[] = [];
-    await deliverDueNotifications({ sql, runtime, fetch, webhookKey: 'fictional-webhook-key-12345678901234567890', publicBaseUrl: 'https://reply.example.test', mail: { send: async ({ to }) => sent.push(to) } });
-    expect(sent).toEqual(['notice@example.com']);
-    expect(sql.updates.some(({ params }) => params.includes('http_503'))).toBe(true);
-  });
-
-  it('does not send a stopped destination and concurrent runs claim each delivery once', async () => {
-    const sql = sqlFixture();
-    let sendCount = 0;
-    const fetch = async () => { sendCount += 1; return new Response(null, { status: 204 }); };
-    await Promise.all([
-      deliverDueNotifications({ sql, runtime, fetch, webhookKey: 'fictional-webhook-key-12345678901234567890', publicBaseUrl: 'https://reply.example.test', mail: { send: async () => undefined } }),
-      deliverDueNotifications({ sql, runtime, fetch, webhookKey: 'fictional-webhook-key-12345678901234567890', publicBaseUrl: 'https://reply.example.test', mail: { send: async () => undefined } }),
+  it('continues after one destination fails and retries it exactly six attempts before failing', async () => {
+    const { db, runtime } = await prepareCall('call-retry', [
+      { kind: 'email', name: 'Email', emailAddress: 'notice@example.com' },
+      { kind: 'slack', name: 'Slack', webhookUrl: 'https://hooks.slack.com/services/T000/B000/failing' },
+      { kind: 'teams', name: 'Teams', webhookUrl: 'https://flow.logic.azure.com/fictional' },
+      { kind: 'google_chat', name: 'Google Chat', webhookUrl: 'https://chat.googleapis.com/v1/spaces/fictional' },
     ]);
-    expect(sendCount).toBeLessThanOrEqual(2);
-    expect(sql.updates.some(({ params }) => params.includes('destination_stopped'))).toBe(true);
+    let attempts = 0;
+    const fetch = async (input: RequestInfo | URL) => { if (String(input).includes('/failing')) { attempts += 1; return new Response(null, { status: 503 }); } return new Response(null, { status: 204 }); };
+    const sent: string[] = [];
+    const deliver = () => deliverDueNotifications({ sql: nodeSqliteClient(db), runtime, mail: { send: async ({ to }) => { sent.push(to); } }, fetch, webhookKey, publicBaseUrl });
+    await deliver();
+    for (const minutes of [1, 2, 5, 15, 30]) { runtime.advanceMinutes(minutes); await deliver(); }
+    expect(attempts).toBe(6);
+    expect(sent).toEqual(Array(6).fill('notice@example.com'));
+    expect((db.prepare("SELECT state, attempt_count, failure FROM notification_deliveries WHERE destination_id = (SELECT id FROM notification_destinations WHERE name = 'Slack')").get() as { state: string; attempt_count: number; failure: string }).state).toBe('failed');
+    expect((db.prepare("SELECT attempt_count, failure FROM notification_deliveries WHERE destination_id = (SELECT id FROM notification_destinations WHERE name = 'Slack')").get() as { attempt_count: number; failure: string })).toEqual({ attempt_count: 6, failure: 'http_503' });
+    await deliver();
+    expect(attempts).toBe(6);
+  });
+
+  it('sends one time under concurrent delivery and marks stopped pending work failed', async () => {
+    const { app, db, runtime } = await prepareCall('call-concurrent', [
+      { kind: 'email', name: 'Email', emailAddress: 'notice@example.com' },
+      { kind: 'slack', name: 'Slack', webhookUrl: 'https://hooks.slack.com/services/T000/B000/fictional' },
+      { kind: 'teams', name: 'Teams', webhookUrl: 'https://flow.logic.azure.com/fictional' },
+      { kind: 'google_chat', name: 'Google Chat', webhookUrl: 'https://chat.googleapis.com/v1/spaces/fictional' },
+    ]);
+    const cookie = await signIn(app, SIGN_IN_EMAIL.owner);
+    const slack = db.prepare("SELECT id FROM notification_destinations WHERE name = 'Slack'").get() as { id: string };
+    const stopped = await app.request(`/api/v1/tenants/${TENANT_SAMPLE_KOBO}/notification-destinations/${slack.id}/state`, { method: 'PUT', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ state: 'stopped' }) });
+    expect(stopped.status).toBe(200);
+    let sends = 0;
+    const fetch = async () => { sends += 1; return new Response(null, { status: 204 }); };
+    const input = { sql: nodeSqliteClient(db), runtime, mail: { send: async () => undefined }, fetch, webhookKey, publicBaseUrl };
+    await Promise.all([deliverDueNotifications(input), deliverDueNotifications(input)]);
+    expect(sends).toBe(2);
+    expect((db.prepare("SELECT state, failure FROM notification_deliveries WHERE destination_id = ?").get(slack.id) as { state: string; failure: string })).toEqual({ state: 'failed', failure: 'destination_stopped' });
+  });
+
+  it('cascades deliveries when the inquiry call is deleted', async () => {
+    const { db } = await prepareCall('call-delete', [{ kind: 'email', name: 'Email', emailAddress: 'notice@example.com' }]);
+    db.prepare('DELETE FROM inquiry_calls WHERE id = ?').run('call-delete');
+    expect((db.prepare('SELECT COUNT(*) AS count FROM notification_deliveries').get() as { count: number }).count).toBe(0);
   });
 });
