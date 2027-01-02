@@ -10,7 +10,8 @@ import { notificationDeliveryList } from '../../../domain/usecase/notification-d
 import { notificationDestinationCreate } from '../../../domain/usecase/notification-destination/NotificationDestinationCreate';
 import { notificationDestinationList } from '../../../domain/usecase/notification-destination/NotificationDestinationList';
 import { notificationDestinationStateUpdate } from '../../../domain/usecase/notification-destination/NotificationDestinationStateUpdate';
-import { notificationEmailSender, notificationSender } from '../../notification/notificationSender';
+import { notificationDestinationTest } from '../../../domain/usecase/notification-destination/NotificationDestinationTest';
+import { notificationSender } from '../../notification/notificationSender';
 import { decryptWebhookUrl, encryptWebhookUrl } from '../../notification/notificationWebhookCrypto';
 import { d1AuditLogRepository } from '../../repository/d1/D1AuditLogRepository';
 import { d1NotificationDeliveryRepository } from '../../repository/d1/D1NotificationDeliveryRepository';
@@ -127,35 +128,16 @@ export const notificationDestinationHandlers = (deps: HandlerDependencies): Hand
         destinationId: c.req.param('destinationId') ?? '',
       });
       if (destination === null) return apiError(c, 'not_found');
-      let failure: string | null = null;
-      try {
-        if (destination.kind === 'email') {
-          if (destination.emailAddress === null || deps.mail === undefined) failure = 'mail_error';
-          else
-            await notificationEmailSender(deps.mail).send(
-              destination.emailAddress,
-              '通知先の試し送り',
-              '通知先の試し送りです。',
-            );
-        } else if ((deps.notificationWebhookKey?.length ?? 0) < 32) failure = 'webhook_unreadable';
-        else {
-          const encrypted = await destinationRepository.findSecret(destination.id);
-          const url =
-            encrypted === null ? null : await decryptWebhookUrl(deps.notificationWebhookKey as string, encrypted);
-          if (url === null) failure = 'webhook_unreadable';
-          else {
-            await notificationSender(destination.kind).send({
-              url,
-              text: '通知先の試し送り',
-              fetch: deps.notificationFetch ?? fetch,
-            });
-          }
-        }
-      } catch {
-        failure = destination.kind === 'email' ? 'mail_error' : 'network_error';
-      }
+      const result = await notificationDestinationTest({
+        repository: destinationRepository,
+        mail: deps.mail,
+        sender: notificationSender(destination.kind === 'email' ? 'slack' : destination.kind),
+        crypto: { decrypt: decryptWebhookUrl },
+        fetch: deps.notificationFetch ?? fetch,
+        webhookKey: deps.notificationWebhookKey,
+      })({ tenantId, destinationId: destination.id });
       await appendAudit(c, tenantId, 'notificationDestination.test', destination);
-      return c.json({ delivered: failure === null, failure }, 200);
+      return c.json(result, 200);
     },
     'notificationDelivery.list': async (c) => {
       const off = unavailable(deps, c);
