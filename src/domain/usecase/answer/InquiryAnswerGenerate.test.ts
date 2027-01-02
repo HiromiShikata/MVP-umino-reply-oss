@@ -151,7 +151,11 @@ describe('inquiryAnswerGenerate', () => {
     const limitedIndustry = {
       ...baseDocument,
       id: 'limited-industry',
-      answerAudience: { kind: 'industries' as const, industryIds: ['fictional-industry'], answersToClaimedIndustry: true },
+      answerAudience: {
+        kind: 'industries' as const,
+        industryIds: ['fictional-industry'],
+        answersToClaimedIndustry: true,
+      },
     };
     store.knowledgeDocumentRepository.listPublished = async () => [everyone, limitedCompany, limitedIndustry];
     const { engine, requests } = scriptedEngine([
