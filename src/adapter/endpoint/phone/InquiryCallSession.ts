@@ -190,7 +190,7 @@ export class InquiryCallSession {
   }
 
   private async handleConsentReply(text: string): Promise<void> {
-    const answer = parseYesNo(text);
+    const answer = parseYesNo(text, this.stage === 'recording_question' ? 'recording' : 'transcript');
     if (answer === null && this.consentAsks < maxConsentAsks) {
       this.consentAsks += 1;
       this.respond(this.currentQuestion());
