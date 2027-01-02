@@ -10,6 +10,9 @@ import { knowledgeDocumentList } from '../../../domain/usecase/knowledge-documen
 import { knowledgeDocumentRead } from '../../../domain/usecase/knowledge-document/KnowledgeDocumentRead';
 import { knowledgeDocumentStatusChange } from '../../../domain/usecase/knowledge-document/KnowledgeDocumentStatusChange';
 import { knowledgeDocumentUpdate } from '../../../domain/usecase/knowledge-document/KnowledgeDocumentUpdate';
+import { d1AuditLogRepository } from '../../repository/d1/D1AuditLogRepository';
+import { d1CallerCompanyRepository } from '../../repository/d1/D1CallerCompanyRepository';
+import { d1IndustryRepository } from '../../repository/d1/D1IndustryRepository';
 import { d1KnowledgeDocumentRepository } from '../../repository/d1/D1KnowledgeDocumentRepository';
 import { d1OrganizationRepository } from '../../repository/d1/D1OrganizationRepository';
 import { d1UserViewableOrganizationRepository } from '../../repository/d1/D1UserViewableOrganizationRepository';
@@ -33,7 +36,14 @@ export const knowledgeDocumentHandlers = ({ sql, runtime, phoneReceptionState }:
     organizationRepository: d1OrganizationRepository(sql),
     userViewableOrganizationRepository: d1UserViewableOrganizationRepository(sql),
   };
-  const deps = { ...scopeDeps, knowledgeDocumentRepository, runtime };
+  const deps = {
+    ...scopeDeps,
+    knowledgeDocumentRepository,
+    runtime,
+    callerCompanyRepository: d1CallerCompanyRepository(sql),
+    industryRepository: d1IndustryRepository(sql),
+    auditLogRepository: d1AuditLogRepository(sql),
+  };
 
   return {
     'knowledge.list': async (c) => {
@@ -58,38 +68,17 @@ export const knowledgeDocumentHandlers = ({ sql, runtime, phoneReceptionState }:
         return body.response;
       }
       const input: KnowledgeDocumentWriteRequest = body.value;
-      const audience = phoneReceptionState === 'released' ? input.answerAudience : undefined;
-      if (audience && audience.kind !== 'everyone') {
-        const ids = audience.kind === 'caller_companies' ? audience.callerCompanyIds : audience.industryIds;
-        if (ids.length === 0) return apiError(c, 'invalid_input');
-        const table = audience.kind === 'caller_companies' ? 'caller_companies' : 'industries';
-        const rows = await sql.all<{ id: string }>(
-          `SELECT id FROM ${table} WHERE tenant_id = ? AND id IN (${ids.map(() => '?').join(',')})`,
-          [c.req.param('tenantId') ?? '', ...ids],
-        );
-        if (rows.length !== ids.length) return apiError(c, 'invalid_input');
-      }
-      const result = await knowledgeDocumentCreate(deps)(session.actor, c.req.param('tenantId') ?? '', {
-        ...input,
-        answerAudience: audience,
-      });
+      const result = await knowledgeDocumentCreate(deps)(
+        session.actor,
+        c.req.param('tenantId') ?? '',
+        {
+          ...input,
+          answerAudience: phoneReceptionState === 'released' ? input.answerAudience : undefined,
+        },
+        session.user.id,
+      );
       if (!result.ok) {
         return respondUseCaseError(c, result.error);
-      }
-      if (audience && JSON.stringify(audience) !== JSON.stringify({ kind: 'everyone' })) {
-        await sql.run(
-          'INSERT INTO audit_logs (id, tenant_id, actor_user_id, action, target_type, target_id, result, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-          [
-            runtime.newId(),
-            c.req.param('tenantId') ?? null,
-            session.actor.userId,
-            'knowledge.audience.change',
-            'knowledgeDocument',
-            result.value.id,
-            'success',
-            runtime.nowIso(),
-          ],
-        );
       }
       return c.json(toSummary(result.value), 201);
     },
@@ -118,42 +107,15 @@ export const knowledgeDocumentHandlers = ({ sql, runtime, phoneReceptionState }:
         return body.response;
       }
       const input: KnowledgeDocumentWriteRequest = body.value;
-      const audience = phoneReceptionState === 'released' ? input.answerAudience : undefined;
-      const currentDocument = await knowledgeDocumentRepository.findById(c.req.param('tenantId') ?? '', c.req.param('knowledgeDocumentId') ?? '');
-      const previousAudience = currentDocument?.answerAudience ?? { kind: 'everyone' as const };
-      if (audience && audience.kind !== 'everyone' && JSON.stringify(audience) !== JSON.stringify(previousAudience)) {
-        const ids = audience.kind === 'caller_companies' ? audience.callerCompanyIds : audience.industryIds;
-        if (ids.length === 0) return apiError(c, 'invalid_input');
-        const table = audience.kind === 'caller_companies' ? 'caller_companies' : 'industries';
-        const rows = await sql.all<{ id: string }>(
-          `SELECT id FROM ${table} WHERE tenant_id = ? AND id IN (${ids.map(() => '?').join(',')})`,
-          [c.req.param('tenantId') ?? '', ...ids],
-        );
-        if (rows.length !== ids.length) return apiError(c, 'invalid_input');
-      }
       const result = await knowledgeDocumentUpdate(deps)(
         session.actor,
         c.req.param('tenantId') ?? '',
         c.req.param('knowledgeDocumentId') ?? '',
-        { ...input, answerAudience: audience },
+        { ...input, answerAudience: phoneReceptionState === 'released' ? input.answerAudience : undefined },
+        session.user.id,
       );
       if (!result.ok) {
         return respondUseCaseError(c, result.error);
-      }
-      if (audience && JSON.stringify(audience) !== JSON.stringify(previousAudience)) {
-        await sql.run(
-          'INSERT INTO audit_logs (id, tenant_id, actor_user_id, action, target_type, target_id, result, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-          [
-            runtime.newId(),
-            c.req.param('tenantId') ?? null,
-            session.actor.userId,
-            'knowledge.audience.change',
-            'knowledgeDocument',
-            result.value.id,
-            'success',
-            runtime.nowIso(),
-          ],
-        );
       }
       return c.json(toSummary(result.value), 200);
     },

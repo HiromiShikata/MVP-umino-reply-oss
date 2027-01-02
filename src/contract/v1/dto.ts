@@ -290,7 +290,7 @@ export interface KnowledgeDocumentSummary {
   readonly status: 'draft' | 'published';
   readonly organizationId: string | null;
   readonly updatedAt: string;
-  readonly answerAudience: AnswerAudience;
+  readonly answerAudience?: AnswerAudience;
 }
 export interface KnowledgeDocumentListResponse {
   readonly knowledgeDocuments: readonly KnowledgeDocumentSummary[];

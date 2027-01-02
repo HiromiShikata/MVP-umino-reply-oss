@@ -1,5 +1,6 @@
 import { Globe } from '@/shared/presentation/LucideIcons';
 import type { CallerCompanySummary, IndustrySummary, OrganizationSummary } from '../../../../../src/contract/v1/dto';
+import type { AnswerAudience } from '../../../../../src/domain/entity/caller-company/CallerAnswerScope';
 import { Alert, AlertDescription } from '../../../components/ui/Alert';
 import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
@@ -7,6 +8,11 @@ import { Input } from '../../../components/ui/Input';
 import { Label } from '../../../components/ui/Label';
 import { Switch } from '../../../components/ui/Switch';
 import type { KnowledgeDocumentDraft } from '../../domain/KnowledgeDocumentDraft';
+
+const callerAudience = (audience: AnswerAudience): Extract<AnswerAudience, { kind: 'caller_companies' }> =>
+  audience.kind === 'caller_companies' ? audience : { kind: 'caller_companies', callerCompanyIds: [] };
+const industryAudience = (audience: AnswerAudience): Extract<AnswerAudience, { kind: 'industries' }> =>
+  audience.kind === 'industries' ? audience : { kind: 'industries', industryIds: [], answersToClaimedIndustry: false };
 
 const FIELD_LABEL_CLASS = 'flex flex-col gap-2 text-[15px] font-bold text-text';
 
@@ -97,15 +103,15 @@ export const KnowledgeDocumentForm = ({
                   <label key={company.id} className="ml-6 flex items-center gap-2 text-sm font-normal">
                     <input
                       type="checkbox"
-                      checked={draft.answerAudience.callerCompanyIds.includes(company.id)}
+                      checked={callerAudience(draft.answerAudience).callerCompanyIds.includes(company.id)}
                       onChange={(event) =>
                         onDraftChange({
                           ...draft,
                           answerAudience: {
                             kind: 'caller_companies',
                             callerCompanyIds: event.target.checked
-                              ? [...draft.answerAudience.callerCompanyIds, company.id]
-                              : draft.answerAudience.callerCompanyIds.filter((id) => id !== company.id),
+                              ? [...callerAudience(draft.answerAudience).callerCompanyIds, company.id]
+                              : callerAudience(draft.answerAudience).callerCompanyIds.filter((id) => id !== company.id),
                           },
                         })
                       }
@@ -120,15 +126,16 @@ export const KnowledgeDocumentForm = ({
                   <label key={industry.id} className="ml-6 flex items-center gap-2 text-sm font-normal">
                     <input
                       type="checkbox"
-                      checked={draft.answerAudience.industryIds.includes(industry.id)}
+                      checked={industryAudience(draft.answerAudience).industryIds.includes(industry.id)}
                       onChange={(event) =>
                         onDraftChange({
                           ...draft,
                           answerAudience: {
-                            ...draft.answerAudience,
+                            kind: 'industries',
                             industryIds: event.target.checked
-                              ? [...draft.answerAudience.industryIds, industry.id]
-                              : draft.answerAudience.industryIds.filter((id) => id !== industry.id),
+                              ? [...industryAudience(draft.answerAudience).industryIds, industry.id]
+                              : industryAudience(draft.answerAudience).industryIds.filter((id) => id !== industry.id),
+                            answersToClaimedIndustry: industryAudience(draft.answerAudience).answersToClaimedIndustry,
                           },
                         })
                       }
@@ -139,11 +146,15 @@ export const KnowledgeDocumentForm = ({
                 <label className="ml-6 flex items-center gap-2 text-sm font-normal">
                   <input
                     type="checkbox"
-                    checked={draft.answerAudience.answersToClaimedIndustry}
+                    checked={industryAudience(draft.answerAudience).answersToClaimedIndustry}
                     onChange={(event) =>
                       onDraftChange({
                         ...draft,
-                        answerAudience: { ...draft.answerAudience, answersToClaimedIndustry: event.target.checked },
+                        answerAudience: {
+                          kind: 'industries',
+                          industryIds: industryAudience(draft.answerAudience).industryIds,
+                          answersToClaimedIndustry: event.target.checked,
+                        },
                       })
                     }
                   />

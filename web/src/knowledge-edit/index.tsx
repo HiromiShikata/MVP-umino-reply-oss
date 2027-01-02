@@ -91,6 +91,7 @@ const KnowledgeEditLoaded = ({
   organizations,
   companies,
   industries,
+  phoneReceptionReleased,
 }: {
   readonly tenantId: string;
   readonly knowledgeDocumentId: string | null;

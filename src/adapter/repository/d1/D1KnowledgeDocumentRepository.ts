@@ -159,8 +159,8 @@ export const d1KnowledgeDocumentRepository = (sql: SqlClient): KnowledgeDocument
     if (audience.kind === 'industries') {
       for (const id of audience.industryIds)
         await sql.run(
-          'INSERT INTO knowledge_document_industries (knowledge_document_id, industry_id, tenant_id, answers_to_claimed_industry) VALUES (?, ?, ?, ?)',
-          [document.id, id, document.tenantId, audience.answersToClaimedIndustry ? 1 : 0],
+          'INSERT INTO knowledge_document_industries (knowledge_document_id, industry_id, tenant_id) VALUES (?, ?, ?)',
+          [document.id, id, document.tenantId],
         );
     }
   },

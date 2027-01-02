@@ -6,7 +6,6 @@ import {
   transcriptConsentQuestion,
 } from '../../../domain/policy/PhoneConsentQuestion';
 import { spokenPhoneNumber } from '../../../domain/policy/SpokenPhoneNumber';
-import { knowledgeInstructions as knowledgeInstructionsForClaim } from '../../realtime/OpenAiRealtimeConnection';
 
 export interface InquiryCallStore {
   recordConsent(consentType: 'recording' | 'transcript', granted: boolean): Promise<void>;
@@ -57,6 +56,7 @@ export interface InquirySessionDeps {
       industryName: string,
     ) => Promise<readonly { id: string; title: string; body: string }[]>;
   };
+  readonly knowledgeInstructions?: (documents: readonly { id: string; title: string; body: string }[]) => string;
   readonly texts?: {
     readonly greeting: string;
   };
@@ -83,6 +83,7 @@ export class InquiryCallSession {
   private readonly deps: InquirySessionDeps;
   private queue: Promise<unknown> = Promise.resolve();
   private ended = false;
+  private readonly acceptedKnowledgeIds: Set<string>;
 
   private get texts() {
     return this.deps.texts ?? { greeting };
@@ -90,6 +91,7 @@ export class InquiryCallSession {
 
   constructor(deps: InquirySessionDeps) {
     this.deps = deps;
+    this.acceptedKnowledgeIds = new Set(deps.publishedKnowledgeIds);
     this.deps.realtime.onEvent((raw) => {
       void this.serially(() => this.handleRealtimeEvent(raw));
     });
@@ -197,11 +199,32 @@ export class InquiryCallSession {
 
   private async declareIndustry(argumentsJson: string, callId: string): Promise<void> {
     if (!this.deps.industryClaim) return;
-    const args = JSON.parse(argumentsJson) as { industryName?: unknown };
-    if (typeof args.industryName !== 'string') return;
-    const documents = await this.deps.industryClaim.answerableDocuments(args.industryName);
+    let industryName: string;
+    try {
+      const args = JSON.parse(argumentsJson) as { industryName?: unknown };
+      if (typeof args.industryName !== 'string') return;
+      industryName = args.industryName;
+    } catch {
+      return;
+    }
+    let documents: readonly { id: string; title: string; body: string }[] = [];
+    try {
+      documents = await this.deps.industryClaim.answerableDocuments(industryName);
+    } catch {
+      documents = [];
+    }
+    for (const document of documents) this.acceptedKnowledgeIds.add(document.id);
     this.deps.realtime.send(
-      JSON.stringify({ type: 'session.update', session: { instructions: knowledgeInstructionsForClaim(documents) } }),
+      JSON.stringify({
+        type: 'session.update',
+        session: {
+          type: 'realtime',
+          instructions: (
+            this.deps.knowledgeInstructions ??
+            ((items) => items.map((item) => `[id=${item.id}] ${item.title}\n${item.body}`).join('\n'))
+          )(documents),
+        },
+      }),
     );
     this.deps.realtime.send(
       JSON.stringify({
@@ -213,6 +236,7 @@ export class InquiryCallSession {
         },
       }),
     );
+    this.deps.realtime.send(JSON.stringify({ type: 'response.create' }));
   }
 
   private askConsent(stage: 'recording_question' | 'transcript_question', spoken: string): void {
@@ -274,7 +298,7 @@ export class InquiryCallSession {
     const grounded =
       args.isQuestion !== false &&
       typeof args.knowledgeDocumentId === 'string' &&
-      this.deps.publishedKnowledgeIds.includes(args.knowledgeDocumentId);
+      this.acceptedKnowledgeIds.has(args.knowledgeDocumentId);
     if (!this.ended)
       this.deps.realtime.send(
         JSON.stringify({

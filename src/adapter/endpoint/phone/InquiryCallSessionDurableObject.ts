@@ -1,9 +1,10 @@
 import { selectAnswerableDocuments } from '../../../domain/entity/caller-company/CallerAnswerScope';
-import { type E164PhoneNumber, toE164PhoneNumber } from '../../../domain/entity/caller-company/PhoneNumberE164';
+import { toE164PhoneNumber } from '../../../domain/entity/caller-company/PhoneNumberE164';
 import { phoneReceptionStateOf } from '../../../domain/entity/service-release/PhoneReceptionState';
 import { effectivePhoneLineModes } from '../../../domain/policy/PhoneLineModeSelection';
 import { isWithinReceptionHours } from '../../../domain/policy/ReceptionHours';
 import type { CallEndedNotifier } from '../../../domain/usecase/adapter-interface/CallEndedNotifier';
+import { callerAnswerableKnowledgeList } from '../../../domain/usecase/caller-company/CallerAnswerableKnowledgeList';
 import { webCryptoRuntime } from '../../crypto/WebCryptoRuntime';
 import {
   buildRealtimeSessionUpdate,
@@ -12,6 +13,8 @@ import {
   OpenAiRealtimeConnection,
 } from '../../realtime/OpenAiRealtimeConnection';
 import { d1BotProfileRepository } from '../../repository/d1/D1BotProfileRepository';
+import { d1CallerCompanyRepository } from '../../repository/d1/D1CallerCompanyRepository';
+import { d1IndustryRepository } from '../../repository/d1/D1IndustryRepository';
 import { d1InquiryCallRepository } from '../../repository/d1/D1InquiryCallRepository';
 import { d1KnowledgeDocumentRepository } from '../../repository/d1/D1KnowledgeDocumentRepository';
 import { d1PhoneLineRepository } from '../../repository/d1/D1PhoneLineRepository';
@@ -52,38 +55,69 @@ export class InquiryCallSessionDurableObject {
     const tenant = await d1TenantSettingsRepository(sql).findByTenant(line.tenantId);
     if (tenant === null) return new Response('unknown tenant', { status: 404 });
     const callerPhoneNumber = await d1InquiryCallRepository(sql).findCallerPhoneNumber(inquiryId);
-    const registeredCallerPhoneNumbers = await sql.all<{
-      tenant_id: string;
-      caller_company_id: string;
-      industry_id: string | null;
-      phone_number: string;
-    }>(
-      'SELECT p.tenant_id, p.caller_company_id, c.industry_id, p.phone_number FROM caller_company_phone_numbers p JOIN caller_companies c ON c.id = p.caller_company_id WHERE p.tenant_id = ?',
-      [line.tenantId],
-    );
-    const publishedDocuments = (await d1KnowledgeDocumentRepository(sql).listByTenant(line.tenantId))
-      .filter((document) => document.status === 'published')
-      .map((document) => ({
-        ...document,
-        audience: document.answerAudience ?? { kind: 'everyone' as const },
-      }));
-    const documents =
-      phoneReceptionStateOf(this.env.PHONE_RECEPTION_STATE ?? null) === 'released'
-        ? publishedDocuments.filter((document) =>
-            selectAnswerableDocuments({
-              tenantId: line.tenantId,
-              callerPhoneNumber: callerPhoneNumber === null ? null : toE164PhoneNumber(callerPhoneNumber),
-              claimedIndustryId: null,
-              registeredCallerPhoneNumbers: registeredCallerPhoneNumbers.map((number) => ({
-                tenantId: number.tenant_id,
-                callerCompanyId: number.caller_company_id,
-                industryId: number.industry_id,
-                phoneNumber: number.phone_number as E164PhoneNumber,
-              })),
-              documents: publishedDocuments,
-            }).some((selected) => selected.id === document.id),
-          )
-        : await d1PublishedKnowledgeRepository(sql).listPublished(line.tenantId);
+    const knowledgeRepository = d1KnowledgeDocumentRepository(sql);
+    const callerCompanyRepository = d1CallerCompanyRepository(sql);
+    const industryRepository = d1IndustryRepository(sql);
+    const released = phoneReceptionStateOf(this.env.PHONE_RECEPTION_STATE ?? null) === 'released';
+    const registeredCompanies = await callerCompanyRepository.listByTenant(line.tenantId);
+    const answerableDeps = {
+      knowledgeDocumentRepository: {
+        listPublished: async (tenantId: string) =>
+          (await knowledgeRepository.listByTenant(tenantId))
+            .filter((document) => document.status === 'published')
+            .map((document) => ({ ...document, audience: document.answerAudience ?? { kind: 'everyone' as const } })),
+      },
+      callerAnswerScope: (input: {
+        tenantId: string;
+        callerPhoneNumber: string | null;
+        claimedIndustryId: string | null;
+        documents: readonly {
+          id: string;
+          tenantId: string;
+          title: string;
+          body: string;
+          audience?: Parameters<typeof selectAnswerableDocuments>[0]['documents'][number]['audience'];
+        }[];
+      }) => {
+        return selectAnswerableDocuments({
+          ...input,
+          callerPhoneNumber: input.callerPhoneNumber === null ? null : toE164PhoneNumber(input.callerPhoneNumber),
+          documents: input.documents.map((document) => ({
+            ...document,
+            audience: document.audience ?? { kind: 'everyone' as const },
+          })),
+          registeredCallerPhoneNumbers: registeredCompanies.flatMap((company) =>
+            company.phoneNumbers.map((phoneNumber) => ({
+              tenantId: company.tenantId,
+              callerCompanyId: company.id,
+              industryId: company.industryId,
+              phoneNumber: phoneNumber as never,
+            })),
+          ),
+        });
+      },
+    };
+    const documents = released
+      ? await callerAnswerableKnowledgeList(answerableDeps)({
+          tenantId: line.tenantId,
+          callerPhoneNumber,
+          claimedIndustryId: null,
+        })
+      : await d1PublishedKnowledgeRepository(sql).listPublished(line.tenantId);
+    const publishedForClaims = released
+      ? await answerableDeps.knowledgeDocumentRepository.listPublished(line.tenantId)
+      : [];
+    const industries = await industryRepository.listByTenant(line.tenantId);
+    const claimedIndustries = industries
+      .filter((industry) =>
+        publishedForClaims.some(
+          (document) =>
+            document.audience.kind === 'industries' &&
+            document.audience.answersToClaimedIndustry &&
+            document.audience.industryIds.includes(industry.id),
+        ),
+      )
+      .map((industry) => industry.name);
 
     let realtimeSocket: Awaited<ReturnType<typeof connectOpenAiRealtime>>;
     try {
@@ -130,7 +164,7 @@ export class InquiryCallSessionDurableObject {
       });
       return this.acceptCaller(receptionSession, () => receptionSession.isFinished);
     }
-    realtime.send(buildRealtimeSessionUpdate({ instructions: knowledgeInstructions(documents) }));
+    realtime.send(buildRealtimeSessionUpdate({ instructions: knowledgeInstructions(documents), claimedIndustries }));
     const session = new InquiryCallSession({
       realtime,
       store: createD1InquiryCallStore(storeDeps),
@@ -138,6 +172,21 @@ export class InquiryCallSessionDurableObject {
       isReceptionOpen: (utcIso) => isWithinReceptionHours(utcIso, line.receptionHours),
       outOfHoursGuidance: line.outOfHoursGuidance,
       publishedKnowledgeIds: documents.map((document) => document.id),
+      knowledgeInstructions,
+      industryClaim:
+        claimedIndustries.length > 0
+          ? {
+              answerableDocuments: async (industryName) => {
+                const industry = industries.find((value) => value.name === industryName);
+                if (!industry) return [];
+                return callerAnswerableKnowledgeList(answerableDeps)({
+                  tenantId: line.tenantId,
+                  callerPhoneNumber,
+                  claimedIndustryId: industry.id,
+                });
+              },
+            }
+          : undefined,
       reportAnswerFailure,
       recordingMode: modes.recordingMode,
       texts: {

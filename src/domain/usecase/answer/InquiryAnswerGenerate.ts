@@ -87,7 +87,9 @@ async function* generate(
   input: InquiryAnswerInput,
 ): AsyncGenerator<InquiryAnswerEvent, void, void> {
   const now = deps.runtime.nowIso();
-  const documents = await deps.knowledgeDocumentRepository.listPublished(input.tenantId);
+  const documents = (await deps.knowledgeDocumentRepository.listPublished(input.tenantId)).filter(
+    (document) => document.answerAudience?.kind === undefined || document.answerAudience.kind === 'everyone',
+  );
   const documentsById = new Map(documents.map((document) => [document.id, document]));
   const engineDocuments: AnswerSourceDocument[] = documents.map((document) => ({
     id: document.id,

@@ -9,12 +9,12 @@ export const callerCompanyDelete =
     auditLogRepository: AuditLogRepository;
     runtime: RuntimePort;
   }) =>
-  async (tenantId: string, id: string): Promise<Result<null>> => {
+  async (tenantId: string, id: string, actorUserId: string | null = null): Promise<Result<null>> => {
     if (!(await deps.callerCompanyRepository.findById(tenantId, id))) return failure({ code: 'not_found' });
     await deps.callerCompanyRepository.remove(tenantId, id);
     await auditLogAppend({ auditLogRepository: deps.auditLogRepository, runtime: deps.runtime })({
       tenantId,
-      actorUserId: null,
+      actorUserId,
       action: 'callerCompany.delete',
       targetType: 'callerCompany',
       targetId: id,

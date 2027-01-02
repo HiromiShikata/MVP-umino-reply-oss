@@ -5,7 +5,7 @@ import { auditLogAppend } from '../audit-log/AuditLogAppend';
 import { failure, type Result, success } from '../Result';
 export const industryDelete =
   (deps: { industryRepository: IndustryRepository; auditLogRepository: AuditLogRepository; runtime: RuntimePort }) =>
-  async (tenantId: string, id: string, actorUserId: string | null): Promise<Result<null>> => {
+  async (tenantId: string, id: string, actorUserId: string | null = null): Promise<Result<null>> => {
     if (!(await deps.industryRepository.findById(tenantId, id))) return failure({ code: 'not_found' });
     await deps.industryRepository.remove(tenantId, id);
     await auditLogAppend({ auditLogRepository: deps.auditLogRepository, runtime: deps.runtime })({

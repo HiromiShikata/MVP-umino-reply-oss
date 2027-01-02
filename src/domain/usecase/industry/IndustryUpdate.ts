@@ -13,6 +13,8 @@ export const industryUpdate =
   ): Promise<Result<{ id: string; tenantId: string; name: string }>> => {
     const current = await deps.industryRepository.findById(tenantId, id);
     if (!current) return failure({ code: 'not_found' });
+    const duplicate = await deps.industryRepository.findByName(tenantId, name.trim());
+    if (duplicate && duplicate.id !== id) return failure({ code: 'conflict', message: '同じ業種名があります。' });
     const next = { ...current, name: name.trim() };
     await deps.industryRepository.save(next);
     await auditLogAppend({ auditLogRepository: deps.auditLogRepository, runtime: deps.runtime })({

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { CallerCompanySummary, IndustrySummary } from '../../src/contract/v1/dto';
+import type { CallerCompanySummary, IndustrySummary } from '../../../src/contract/v1/dto';
 import { Alert, AlertDescription } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
@@ -17,6 +17,7 @@ export const CallerCompaniesPage = ({
 }: {
   readonly initialTab?: 'companies' | 'industries';
 }) => {
+  const EmptyIcon = screenEmptyIcon;
   const session = useCurrentSession();
   const [tab, setTab] = useState(initialTab);
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -50,7 +51,7 @@ export const CallerCompaniesPage = ({
   if (session.kind !== 'signedIn') return null;
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6">
-      <PageHeader title="会社と業種" description="電話番号から答える相手を設定します。" />
+      <PageHeader title="会社と業種" />
       <div className="flex gap-2 border-b border-line">
         <Button variant={tab === 'companies' ? 'default' : 'ghost'} onClick={() => setTab('companies')}>
           会社
@@ -74,7 +75,7 @@ export const CallerCompaniesPage = ({
           </CardHeader>
           <CardContent className="space-y-3">
             {companies.length === 0 ? (
-              <EmptyState icon={screenEmptyIcon} title="会社が登録されていません" />
+              <EmptyState icon={<EmptyIcon />} title="会社が登録されていません" />
             ) : (
               companies.map((company) => (
                 <div
@@ -112,7 +113,7 @@ export const CallerCompaniesPage = ({
           </CardHeader>
           <CardContent className="space-y-3">
             {industries.length === 0 ? (
-              <EmptyState icon={screenEmptyIcon} title="業種が登録されていません" />
+              <EmptyState icon={<EmptyIcon />} title="業種が登録されていません" />
             ) : (
               industries.map((industry) => (
                 <div key={industry.id} className="flex items-center justify-between rounded-lg border border-line p-4">
