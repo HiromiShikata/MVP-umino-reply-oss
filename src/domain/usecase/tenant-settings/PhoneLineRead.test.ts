@@ -48,6 +48,8 @@ describe('phoneLineRead', () => {
             outOfHoursGuidance: '',
             handoffDestination: null,
             greetingText: '',
+            receptionMode: 'answer_registered',
+            recordingMode: 'ask_consent',
           },
         },
       },

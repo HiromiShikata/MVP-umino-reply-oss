@@ -42,6 +42,24 @@ describe('D1InquiryCallRepository', () => {
     expect(await calls.readCall('tenant-other', 'inq-1')).toBeNull();
   });
 
+  it('reads the captured reception of a call in the list and the single read, and null for a call without one', async () => {
+    const { db, calls } = await createRepositories();
+    await startCall(calls, 'inq-1');
+    await startCall(calls, 'inq-2');
+    db.exec(`INSERT INTO inquiry_call_receptions (inquiry_call_id, tenant_id, purpose, company_name, person_name, callback_phone_number, captured_at)
+        VALUES ('inq-1', '${TENANT_SAMPLE_KOBO}', 'Sample purpose', 'Sample Company', NULL, '+15550100009', '2026-12-29T03:01:00.000Z');`);
+    const listed = await calls.listCalls(TENANT_SAMPLE_KOBO);
+    const receptionOf = (inquiryId: string) => listed.find((row) => row.inquiryId === inquiryId)?.reception;
+    expect(receptionOf('inq-1')).toEqual({
+      purpose: 'Sample purpose',
+      companyName: 'Sample Company',
+      personName: null,
+      callbackPhoneNumber: '+15550100009',
+    });
+    expect(receptionOf('inq-2')).toBeNull();
+    expect((await calls.readCall(TENANT_SAMPLE_KOBO, 'inq-1'))?.reception?.companyName).toBe('Sample Company');
+  });
+
   it('writes transcript only when the repository is asked to, and withdrawal removes it and keeps the consent history', async () => {
     const { db, calls } = await createRepositories();
     await startCall(calls);
@@ -108,6 +126,8 @@ describe('D1InquiryCallRepository', () => {
       organizationId: null,
       receptionHours: { open: '09:00', close: '22:00' },
       outOfHoursGuidance: 'ただいま受付時間外です。',
+      receptionMode: 'answer_registered',
+      recordingMode: 'ask_consent',
     });
     expect(await d1PhoneLineRepository(sql).findByPhoneNumber('+15550109999')).toBeNull();
     expect((await d1PublishedKnowledgeRepository(sql).listPublished(TENANT_SAMPLE_KOBO)).map((doc) => doc.id)).toEqual([

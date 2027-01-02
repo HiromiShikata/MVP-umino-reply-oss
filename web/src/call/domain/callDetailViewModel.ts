@@ -31,6 +31,12 @@ export interface CallDetailViewModel {
   readonly contactPhoneLabel: string;
   readonly recordingConsentLabel: string;
   readonly transcriptConsentLabel: string;
+  readonly receptionRows: readonly CallDetailReceptionRow[] | null;
+}
+
+export interface CallDetailReceptionRow {
+  readonly label: string;
+  readonly value: string;
 }
 
 const statusLabels: Record<CallSummary['status'], string> = { answered: '回答済み', handoff: '引き継ぎ中' };
@@ -95,5 +101,14 @@ export const buildCallDetailViewModel = (input: {
     contactPhoneLabel: call.handoffContactPhone ?? '未入力',
     recordingConsentLabel: call.recordingConsent ? '同意あり' : '同意なし',
     transcriptConsentLabel: call.transcriptConsent ? '同意あり' : '同意なし',
+    receptionRows:
+      call.reception === null
+        ? null
+        : [
+            { label: '用件', value: call.reception.purpose ?? '未入力' },
+            { label: '会社名', value: call.reception.companyName ?? '未入力' },
+            { label: 'お名前', value: call.reception.personName ?? '未入力' },
+            { label: '折り返し先の電話番号', value: call.reception.callbackPhoneNumber ?? '未入力' },
+          ],
   };
 };

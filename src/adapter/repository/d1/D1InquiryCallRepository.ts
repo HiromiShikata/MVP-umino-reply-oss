@@ -14,6 +14,14 @@ export interface CallRow {
   readonly handoffReason: string | null;
   readonly handoffContactPhone: string | null;
   readonly title: string | null;
+  readonly reception: CallReceptionRow | null;
+}
+
+export interface CallReceptionRow {
+  readonly purpose: string | null;
+  readonly companyName: string | null;
+  readonly personName: string | null;
+  readonly callbackPhoneNumber: string | null;
 }
 
 export interface TranscriptSegmentRow {
@@ -35,6 +43,11 @@ interface CallDbRow {
   handoff_reason: string | null;
   handoff_contact_phone: string | null;
   title: string | null;
+  reception_call_id: string | null;
+  reception_purpose: string | null;
+  reception_company_name: string | null;
+  reception_person_name: string | null;
+  reception_callback_phone_number: string | null;
 }
 
 const CALL_SELECT = `
@@ -45,10 +58,14 @@ const CALL_SELECT = `
          h.reason AS handoff_reason, h.contact_phone AS handoff_contact_phone,
          (SELECT s.text FROM inquiry_call_transcript_segments s
             WHERE s.inquiry_call_id = c.id AND s.speaker = 'visitor'
-            ORDER BY s.start_offset_ms LIMIT 1) AS title
+            ORDER BY s.start_offset_ms LIMIT 1) AS title,
+         r.inquiry_call_id AS reception_call_id, r.purpose AS reception_purpose,
+         r.company_name AS reception_company_name, r.person_name AS reception_person_name,
+         r.callback_phone_number AS reception_callback_phone_number
   FROM inquiry_calls c
   JOIN inquiries i ON i.id = c.inquiry_id
-  LEFT JOIN inquiry_handoffs h ON h.inquiry_id = c.inquiry_id`;
+  LEFT JOIN inquiry_handoffs h ON h.inquiry_id = c.inquiry_id
+  LEFT JOIN inquiry_call_receptions r ON r.inquiry_call_id = c.id`;
 
 const toCallRow = (row: CallDbRow): CallRow => ({
   callId: row.call_id,
@@ -65,15 +82,33 @@ const toCallRow = (row: CallDbRow): CallRow => ({
   handoffReason: row.handoff_reason,
   handoffContactPhone: row.handoff_contact_phone,
   title: row.title,
+  reception:
+    row.reception_call_id === null
+      ? null
+      : {
+          purpose: row.reception_purpose,
+          companyName: row.reception_company_name,
+          personName: row.reception_person_name,
+          callbackPhoneNumber: row.reception_callback_phone_number,
+        },
 });
 
 export const d1InquiryCallRepository = (sql: SqlClient) => ({
+  async findCallerPhoneNumber(inquiryId: string): Promise<string | null> {
+    const row = await sql.first<{ caller_phone_number: string | null }>(
+      'SELECT caller_phone_number FROM inquiry_calls WHERE id = ?',
+      [inquiryId],
+    );
+    return row?.caller_phone_number ?? null;
+  },
+
   async createInboundCall(input: {
     readonly inquiryId: string;
     readonly tenantId: string;
     readonly organizationId: string | null;
     readonly phoneLineId: string;
     readonly startedAt: string;
+    readonly callerPhoneNumber?: string | null;
   }): Promise<void> {
     await sql.run(
       `INSERT INTO inquiries (id, tenant_id, organization_id, channel, web_widget_id, phone_line_id, status, created_at)
@@ -81,9 +116,9 @@ export const d1InquiryCallRepository = (sql: SqlClient) => ({
       [input.inquiryId, input.tenantId, input.organizationId, input.phoneLineId, input.startedAt],
     );
     await sql.run(
-      `INSERT INTO inquiry_calls (id, inquiry_id, started_at, recording_consent, transcript_consent)
-       VALUES (?, ?, ?, 0, 0)`,
-      [input.inquiryId, input.inquiryId, input.startedAt],
+      `INSERT INTO inquiry_calls (id, inquiry_id, started_at, recording_consent, transcript_consent, caller_phone_number)
+       VALUES (?, ?, ?, 0, 0, ?)`,
+      [input.inquiryId, input.inquiryId, input.startedAt, input.callerPhoneNumber ?? null],
     );
   },
 

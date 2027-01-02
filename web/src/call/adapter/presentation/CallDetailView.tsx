@@ -47,6 +47,19 @@ export const CallDetailView = ({ view }: { readonly view: CallDetailViewModel })
         <span className="text-muted">{view.contactPhoneLabel}</span>
       </div>
     </Card>
+    {view.receptionRows === null ? null : (
+      <Card className="px-6 py-2">
+        <h2 className="pt-4 pb-1 text-lg font-semibold">受付の内容</h2>
+        <dl className="divide-y divide-line">
+          {view.receptionRows.map((row) => (
+            <div key={row.label} className="flex items-center justify-between gap-3 py-3">
+              <dt className="font-semibold">{row.label}</dt>
+              <dd className="break-words text-right">{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+    )}
     <h2 className="text-lg font-semibold">文字起こし</h2>
     {view.transcriptEmptyState ? (
       <p className="text-muted">文字起こしはありません。</p>

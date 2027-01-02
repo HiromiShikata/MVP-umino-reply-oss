@@ -15,6 +15,7 @@ const call = {
   handoffReason: null,
   handoffContactPhone: null,
   hasRecording: true,
+  reception: null,
 };
 
 const meta = {
@@ -53,6 +54,7 @@ export const Handoff: Story = {
         handoffReason: 'outside_reception_hours',
         handoffContactPhone: '09012345678',
         hasRecording: false,
+        reception: null,
         recordingConsent: false,
         transcriptConsent: false,
         title: null,

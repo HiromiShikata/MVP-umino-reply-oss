@@ -15,6 +15,7 @@ const call = (inquiryId: string): CallSummary => ({
   handoffReason: null,
   handoffContactPhone: null,
   hasRecording: false,
+  reception: null,
 });
 
 const deferred = <T,>() => {

@@ -67,6 +67,25 @@ describe('d1PhoneLineRepository', () => {
       outOfHoursGuidance: 'other guidance',
       handoffDestination: '+81-3-2222-2222',
       greetingText: 'other greeting',
+      receptionMode: 'answer_registered',
+      recordingMode: 'ask_consent',
+    });
+  });
+
+  it('saves and reads the reception and recording modes of a line', async () => {
+    const { db } = await createFixtureDatabase();
+    db.exec(`
+      INSERT INTO phone_lines (id, tenant_id, phone_number, business_hours_json, out_of_hours_guidance, handoff_destination, greeting_text, recording_consent_text, transcript_consent_text, organization_id)
+      VALUES ('phone-sample-kobo-1', '${TENANT_SAMPLE_KOBO}', '+15550100001', '{"start":"08:00","end":"17:00"}', '', NULL, '', '', '', NULL);
+    `);
+    const sql = nodeSqliteClient(db);
+    const repository = d1PhoneLineRepository(sql);
+    const line = await repository.findByPhoneNumber('+15550100001');
+    if (line === null) throw new Error('inserted line is missing');
+    await repository.save({ ...line, receptionMode: 'listen_only', recordingMode: 'announce_recording' });
+    expect(await repository.findByPhoneNumber('+15550100001')).toMatchObject({
+      receptionMode: 'listen_only',
+      recordingMode: 'announce_recording',
     });
   });
 

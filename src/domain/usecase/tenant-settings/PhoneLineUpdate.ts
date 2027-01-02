@@ -1,4 +1,5 @@
 import type { PhoneLine } from '../../entity/phone-line/PhoneLine';
+import type { PhoneReceptionMode, PhoneRecordingMode } from '../../entity/phone-line/PhoneLineModes';
 import type { AuthenticatedActor } from '../../policy/AuthenticatedActor';
 import type { RuntimePort } from '../adapter-interface/RuntimePort';
 import type { AuditLogRepository } from '../adapter-interface/repository/AuditLogRepository';
@@ -11,8 +12,13 @@ import type { PhoneLineSettingsView } from './PhoneLineRead';
 import { tenantOrganizationCheck } from './TenantOrganizationCheck';
 import { phoneLineDefault } from './TenantSettingsDefaults';
 
-export type PhoneLineUpdateInput = Omit<PhoneLine, 'id' | 'tenantId' | 'phoneNumber' | 'organizationId'> & {
+export type PhoneLineUpdateInput = Omit<
+  PhoneLine,
+  'id' | 'tenantId' | 'phoneNumber' | 'organizationId' | 'receptionMode' | 'recordingMode'
+> & {
   readonly organizationId?: string | null;
+  readonly receptionMode?: PhoneReceptionMode;
+  readonly recordingMode?: PhoneRecordingMode;
 };
 
 export const phoneLineUpdate =
@@ -46,8 +52,13 @@ export const phoneLineUpdate =
     if (!organization.ok) {
       return failure(organization.error);
     }
-    const { organizationId: _requested, ...settings } = input;
-    const changes = { ...settings, organizationId: organization.value };
+    const { organizationId: _requested, receptionMode, recordingMode, ...settings } = input;
+    const changes = {
+      ...settings,
+      organizationId: organization.value,
+      receptionMode: receptionMode ?? current.receptionMode,
+      recordingMode: recordingMode ?? current.recordingMode,
+    };
     const updated: PhoneLine = { ...current, ...changes };
     const storedLines = await deps.phoneLineRepository.listByTenant(tenantId);
     const linesToUpdate = storedLines.length > 0 ? storedLines : [current];

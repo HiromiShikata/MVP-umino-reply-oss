@@ -14,6 +14,7 @@ const call = (overrides: Partial<CallSummary>): CallSummary => ({
   handoffReason: null,
   handoffContactPhone: null,
   hasRecording: true,
+  reception: null,
   ...overrides,
 });
 
@@ -94,6 +95,7 @@ describe('buildCallsListViewModel', () => {
         recordingConsent: false,
         transcriptConsent: false,
         hasRecording: false,
+        reception: null,
         title: null,
         durationSeconds: null,
       }),
@@ -141,5 +143,29 @@ describe('buildCallsListViewModel', () => {
     expect(view.countLabel).toBe('3件');
     expect(view.totalDurationLabel).toBe('合計 2分55秒');
     expect(view.rows[2]?.durationLabel).toBe('—');
+  });
+});
+
+describe('buildCallsListViewModel reception label', () => {
+  it.each([
+    { name: 'has no label without a reception', reception: null, expected: null },
+    {
+      name: 'joins the company name and the purpose',
+      reception: {
+        purpose: '見積もりの依頼',
+        companyName: 'Sample Company',
+        personName: null,
+        callbackPhoneNumber: null,
+      },
+      expected: 'Sample Company · 見積もりの依頼',
+    },
+    {
+      name: 'fills a missing company name and purpose',
+      reception: { purpose: null, companyName: null, personName: null, callbackPhoneNumber: null },
+      expected: '会社名未入力 · 用件未入力',
+    },
+  ])('$name', ({ reception, expected }) => {
+    const [row] = buildCallsListViewModel([call({ reception })]).rows;
+    expect(row?.receptionLabel).toBe(expected);
   });
 });

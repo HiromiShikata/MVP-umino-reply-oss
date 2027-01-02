@@ -26,6 +26,9 @@ described below.
   the `EMAIL` binding, which only `env.production` declares.
 - `INQUIRY_SERVICE_STATE` controls the inquiry feature release. It is `released` for local development (set by
   `npm run dev:local`) and `unreleased` in the Wrangler defaults and the production environment.
+- `PHONE_RECEPTION_STATE` controls the phone reception release (listen-only and announce-recording modes, and the
+  reception settings). Only `released` turns it on; any other value, or none, keeps the phone behaviour unchanged. It is
+  `unreleased` in the Wrangler defaults and the production environment.
 
 ## Start locally
 

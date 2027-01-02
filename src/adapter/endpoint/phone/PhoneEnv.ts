@@ -7,6 +7,7 @@ export interface PhoneEnv {
   readonly OPENAI_API_KEY: string;
   readonly OPENAI_BASE_URL?: string;
   readonly OPENAI_REALTIME_MODEL?: string;
+  readonly PHONE_RECEPTION_STATE?: string;
 }
 
 export const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com';

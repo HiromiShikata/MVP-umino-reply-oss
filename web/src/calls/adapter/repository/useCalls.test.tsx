@@ -24,6 +24,7 @@ const call = (inquiryId: string): CallSummary => ({
   handoffReason: null,
   handoffContactPhone: null,
   hasRecording: false,
+  reception: null,
 });
 
 afterEach(() => vi.unstubAllGlobals());

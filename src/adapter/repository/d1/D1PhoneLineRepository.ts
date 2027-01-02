@@ -1,4 +1,10 @@
 import type { PhoneLine } from '../../../domain/entity/phone-line/PhoneLine';
+import {
+  type PhoneReceptionMode,
+  type PhoneRecordingMode,
+  parsePhoneReceptionMode,
+  parsePhoneRecordingMode,
+} from '../../../domain/entity/phone-line/PhoneLineModes';
 import type { ReceptionHours } from '../../../domain/policy/ReceptionHours';
 import type { PhoneLineRepository } from '../../../domain/usecase/adapter-interface/repository/PhoneLineRepository';
 import type {
@@ -14,17 +20,40 @@ export interface PhoneLineRecord {
   readonly organizationId: string | null;
   readonly receptionHours: ReceptionHours;
   readonly outOfHoursGuidance: string;
+  readonly receptionMode: PhoneReceptionMode;
+  readonly recordingMode: PhoneRecordingMode;
 }
 
-interface PhoneLineDbRow {
+interface PhoneLineRow {
   id: string;
   tenant_id: string;
   organization_id: string | null;
+  phone_number: string | null;
   business_hours_json: string;
   out_of_hours_guidance: string;
+  handoff_destination: string | null;
+  greeting_text: string;
+  reception_mode: string;
+  recording_mode: string;
 }
 
-const toRecord = (row: PhoneLineDbRow): PhoneLineRecord => {
+const LINE_COLUMNS =
+  'id, tenant_id, organization_id, phone_number, business_hours_json, out_of_hours_guidance, handoff_destination, greeting_text, reception_mode, recording_mode';
+
+const toPhoneLine = (row: PhoneLineRow): PhoneLine => ({
+  id: row.id,
+  tenantId: row.tenant_id,
+  organizationId: row.organization_id,
+  phoneNumber: row.phone_number,
+  businessHoursJson: row.business_hours_json,
+  outOfHoursGuidance: row.out_of_hours_guidance,
+  handoffDestination: row.handoff_destination,
+  greetingText: row.greeting_text,
+  receptionMode: parsePhoneReceptionMode(row.reception_mode),
+  recordingMode: parsePhoneRecordingMode(row.recording_mode),
+});
+
+const toRecord = (row: PhoneLineRow): PhoneLineRecord => {
   const stored = JSON.parse(row.business_hours_json) as Partial<ReceptionHours> & { start?: string; end?: string };
   const hours = { open: stored.start ?? stored.open, close: stored.end ?? stored.close };
   if (typeof hours.open !== 'string' || typeof hours.close !== 'string') {
@@ -36,22 +65,10 @@ const toRecord = (row: PhoneLineDbRow): PhoneLineRecord => {
     organizationId: row.organization_id,
     receptionHours: { open: hours.open, close: hours.close },
     outOfHoursGuidance: row.out_of_hours_guidance,
+    receptionMode: parsePhoneReceptionMode(row.reception_mode),
+    recordingMode: parsePhoneRecordingMode(row.recording_mode),
   };
 };
-
-const SELECT_LINE =
-  'SELECT id, tenant_id, organization_id, business_hours_json, out_of_hours_guidance FROM phone_lines';
-
-interface PhoneLineRow {
-  id: string;
-  tenant_id: string;
-  organization_id: string | null;
-  phone_number: string | null;
-  business_hours_json: string;
-  out_of_hours_guidance: string;
-  handoff_destination: string | null;
-  greeting_text: string;
-}
 
 type PhoneCallLineRepository = PhoneLineRepository &
   PhoneNumberRepository & {
@@ -64,53 +81,31 @@ type PhoneCallLineRepository = PhoneLineRepository &
 export const d1PhoneLineRepository = (sql: SqlClient): PhoneCallLineRepository => ({
   async listByTenant(tenantId) {
     const rows = await sql.all<PhoneLineRow>(
-      `SELECT id, tenant_id, organization_id, phone_number, business_hours_json, out_of_hours_guidance, handoff_destination,
-              greeting_text
-       FROM phone_lines WHERE tenant_id = ? ORDER BY phone_number, id`,
+      `SELECT ${LINE_COLUMNS} FROM phone_lines WHERE tenant_id = ? ORDER BY phone_number, id`,
       [tenantId],
     );
-    return rows.map((row) => ({
-      id: row.id,
-      tenantId: row.tenant_id,
-      organizationId: row.organization_id,
-      phoneNumber: row.phone_number,
-      businessHoursJson: row.business_hours_json,
-      outOfHoursGuidance: row.out_of_hours_guidance,
-      handoffDestination: row.handoff_destination,
-      greetingText: row.greeting_text,
-    }));
+    return rows.map(toPhoneLine);
   },
   async findByTenant(tenantId) {
     const row = await sql.first<PhoneLineRow>(
-      `SELECT id, tenant_id, organization_id, phone_number, business_hours_json, out_of_hours_guidance, handoff_destination,
-              greeting_text
-       FROM phone_lines WHERE tenant_id = ? ORDER BY id LIMIT 1`,
+      `SELECT ${LINE_COLUMNS} FROM phone_lines WHERE tenant_id = ? ORDER BY id LIMIT 1`,
       [tenantId],
     );
-    return row === null
-      ? null
-      : {
-          id: row.id,
-          tenantId: row.tenant_id,
-          organizationId: row.organization_id,
-          phoneNumber: row.phone_number,
-          businessHoursJson: row.business_hours_json,
-          outOfHoursGuidance: row.out_of_hours_guidance,
-          handoffDestination: row.handoff_destination,
-          greetingText: row.greeting_text,
-        };
+    return row === null ? null : toPhoneLine(row);
   },
   async save(line) {
     await sql.run(
       `INSERT INTO phone_lines (id, tenant_id, organization_id, phone_number, business_hours_json, out_of_hours_guidance, handoff_destination,
-                                greeting_text)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                                greeting_text, reception_mode, recording_mode)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET
          organization_id = excluded.organization_id,
          business_hours_json = excluded.business_hours_json,
          out_of_hours_guidance = excluded.out_of_hours_guidance,
          handoff_destination = excluded.handoff_destination,
-         greeting_text = excluded.greeting_text`,
+         greeting_text = excluded.greeting_text,
+         reception_mode = excluded.reception_mode,
+         recording_mode = excluded.recording_mode`,
       [
         line.id,
         line.tenantId,
@@ -120,6 +115,8 @@ export const d1PhoneLineRepository = (sql: SqlClient): PhoneCallLineRepository =
         line.outOfHoursGuidance,
         line.handoffDestination,
         line.greetingText,
+        line.receptionMode,
+        line.recordingMode,
       ],
     );
   },
@@ -128,7 +125,7 @@ export const d1PhoneLineRepository = (sql: SqlClient): PhoneCallLineRepository =
   },
   async registerPhoneNumber(tenantId, phoneNumber, id): Promise<PhoneLine> {
     const existing = await sql.first<PhoneLineRow>(
-      'SELECT id, tenant_id, organization_id, phone_number, business_hours_json, out_of_hours_guidance, handoff_destination, greeting_text FROM phone_lines WHERE tenant_id = ? AND phone_number IS NULL ORDER BY id LIMIT 1',
+      `SELECT ${LINE_COLUMNS} FROM phone_lines WHERE tenant_id = ? AND phone_number IS NULL ORDER BY id LIMIT 1`,
       [tenantId],
     );
     if (existing) {
@@ -143,44 +140,41 @@ export const d1PhoneLineRepository = (sql: SqlClient): PhoneCallLineRepository =
         businessHoursJson,
         existing.id,
       ]);
-      return {
-        id: existing.id,
-        tenantId,
-        organizationId: existing.organization_id,
-        phoneNumber,
-        businessHoursJson,
-        outOfHoursGuidance: existing.out_of_hours_guidance,
-        handoffDestination: existing.handoff_destination,
-        greetingText: existing.greeting_text,
-      } as PhoneLine;
+      return { ...toPhoneLine(existing), phoneNumber, businessHoursJson };
     }
     const source = await sql.first<PhoneLineRow>('SELECT * FROM phone_lines WHERE tenant_id = ? ORDER BY id LIMIT 1', [
       tenantId,
     ]);
-    const values = [
+    const line: PhoneLine = {
       id,
       tenantId,
+      organizationId: source?.organization_id ?? null,
       phoneNumber,
-      source?.organization_id ?? null,
-      source?.business_hours_json ?? DEFAULT_PHONE_BUSINESS_HOURS_JSON,
-      source?.out_of_hours_guidance ?? '',
-      source?.handoff_destination ?? null,
-      source?.greeting_text ?? '',
-    ];
+      businessHoursJson: source?.business_hours_json ?? DEFAULT_PHONE_BUSINESS_HOURS_JSON,
+      outOfHoursGuidance: source?.out_of_hours_guidance ?? '',
+      handoffDestination: source?.handoff_destination ?? null,
+      greetingText: source?.greeting_text ?? '',
+      receptionMode: source === null ? 'answer_registered' : parsePhoneReceptionMode(source.reception_mode),
+      recordingMode: source === null ? 'ask_consent' : parsePhoneRecordingMode(source.recording_mode),
+    };
     await sql.run(
-      'INSERT INTO phone_lines (id, tenant_id, phone_number, organization_id, business_hours_json, out_of_hours_guidance, handoff_destination, greeting_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      values,
+      `INSERT INTO phone_lines (id, tenant_id, phone_number, organization_id, business_hours_json, out_of_hours_guidance, handoff_destination,
+                                greeting_text, reception_mode, recording_mode)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        line.id,
+        line.tenantId,
+        line.phoneNumber,
+        line.organizationId,
+        line.businessHoursJson,
+        line.outOfHoursGuidance,
+        line.handoffDestination,
+        line.greetingText,
+        line.receptionMode,
+        line.recordingMode,
+      ],
     );
-    return {
-      id,
-      tenantId,
-      organizationId: values[3],
-      phoneNumber,
-      businessHoursJson: values[4],
-      outOfHoursGuidance: values[5],
-      handoffDestination: values[6],
-      greetingText: values[7],
-    } as PhoneLine;
+    return line;
   },
   async removePhoneNumber(tenantId, id) {
     const row = await sql.first<{ phone_number: string | null }>(
@@ -193,26 +187,14 @@ export const d1PhoneLineRepository = (sql: SqlClient): PhoneCallLineRepository =
     return 'removed';
   },
   async findByPhoneNumber(phoneNumber: string): Promise<PhoneLine | null> {
-    const row = await sql.first<PhoneLineRow>(
-      `SELECT id, tenant_id, organization_id, phone_number, business_hours_json, out_of_hours_guidance, handoff_destination, greeting_text FROM phone_lines WHERE phone_number = ?`,
-      [phoneNumber],
-    );
-    return row === null
-      ? null
-      : {
-          id: row.id,
-          tenantId: row.tenant_id,
-          organizationId: row.organization_id,
-          phoneNumber: row.phone_number,
-          businessHoursJson: row.business_hours_json,
-          outOfHoursGuidance: row.out_of_hours_guidance,
-          handoffDestination: row.handoff_destination,
-          greetingText: row.greeting_text,
-        };
+    const row = await sql.first<PhoneLineRow>(`SELECT ${LINE_COLUMNS} FROM phone_lines WHERE phone_number = ?`, [
+      phoneNumber,
+    ]);
+    return row === null ? null : toPhoneLine(row);
   },
   async findByInquiryId(inquiryId: string): Promise<PhoneLineRecord | null> {
-    const row = await sql.first<PhoneLineDbRow>(
-      `${SELECT_LINE} WHERE id = (SELECT phone_line_id FROM inquiries WHERE id = ?)`,
+    const row = await sql.first<PhoneLineRow>(
+      `SELECT ${LINE_COLUMNS} FROM phone_lines WHERE id = (SELECT phone_line_id FROM inquiries WHERE id = ?)`,
       [inquiryId],
     );
     return row === null ? null : toRecord(row);

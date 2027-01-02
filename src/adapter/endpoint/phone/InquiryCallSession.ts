@@ -1,9 +1,11 @@
+import type { PhoneRecordingMode } from '../../../domain/entity/phone-line/PhoneLineModes';
 import { realtimeResponseCostMicroYen } from '../../../domain/policy/PhoneAiCost';
 import {
   parseYesNo,
   recordingConsentQuestion,
   transcriptConsentQuestion,
 } from '../../../domain/policy/PhoneConsentQuestion';
+import { spokenPhoneNumber } from '../../../domain/policy/SpokenPhoneNumber';
 
 export interface InquiryCallStore {
   recordConsent(consentType: 'recording' | 'transcript', granted: boolean): Promise<void>;
@@ -26,21 +28,14 @@ export interface RealtimeConnection {
 
 export type HandoffReason = 'outside_reception_hours' | 'ungrounded_answer' | 'monthly_ai_usage_limit';
 
-export const greeting = 'お電話ありがとうございます。株式会社星砂ラボです。';
+export const greeting = 'お電話ありがとうございます。';
 export const askForQuestion = 'ご用件をお聞かせください。';
+export const announcementSentence = 'AI が受け付けております。この通話は録音しています。';
 export const handoffSentence = '担当者からご連絡します。お電話番号をお聞かせください。';
 export const withdrawalSentence = '録音と文字起こしを取り消しました。';
 export const contactThanks = 'ありがとうございます。担当者からご連絡します。';
 
 export const answerGroundingTool = 'answer_grounding';
-
-const containsPhoneNumber = (text: string): string | null => {
-  const normalized = text
-    .replace(/[０-９]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) - 0xfee0))
-    .replace(/[\s\-ー－]/g, '');
-  const match = /0\d{9,10}/.exec(normalized);
-  return match === null ? null : match[0];
-};
 
 type Stage = 'recording_question' | 'transcript_question' | 'question' | 'contact';
 
@@ -53,6 +48,7 @@ export interface InquirySessionDeps {
   readonly isReceptionOpen: (utcIso: string) => boolean;
   readonly outOfHoursGuidance: string;
   readonly publishedKnowledgeIds: readonly string[];
+  readonly recordingMode?: PhoneRecordingMode;
   readonly reportAnswerFailure: (error: unknown) => Promise<void>;
   readonly texts?: {
     readonly greeting: string;
@@ -110,6 +106,13 @@ export class InquiryCallSession {
       if (!this.deps.isReceptionOpen(this.deps.clock())) {
         this.stage = 'contact';
         await this.handoff('outside_reception_hours', `${this.deps.outOfHoursGuidance}${handoffSentence}`);
+      } else if (this.deps.recordingMode === 'announce_recording') {
+        this.recordingConsent = true;
+        this.transcriptConsent = true;
+        await this.deps.store.recordConsent('recording', true);
+        await this.deps.store.recordConsent('transcript', true);
+        this.stage = 'question';
+        this.respond(`${this.texts.greeting}${announcementSentence}${askForQuestion}`);
       } else {
         this.askConsent('recording_question', `${this.texts.greeting}${recordingConsentQuestion}`);
       }
@@ -223,7 +226,7 @@ export class InquiryCallSession {
     }
     await this.storeTranscriptIfConsented('visitor', text);
     if (this.stage === 'contact') {
-      const phone = containsPhoneNumber(text);
+      const phone = spokenPhoneNumber(text);
       if (phone !== null) {
         await this.deps.store.recordContactPhone(phone);
         this.respond(contactThanks);
@@ -317,6 +320,7 @@ export class InquiryCallSession {
   }
 
   private pushMedia(payload: string): void {
+    if (this.recordingConsent === true && !this.withdrawn) this.deps.store.appendRecordingAudio(payload);
     this.outbound.push(JSON.stringify({ event: 'media', streamSid: this.streamSid, media: { payload } }));
   }
 }

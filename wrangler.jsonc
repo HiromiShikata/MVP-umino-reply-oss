@@ -17,7 +17,8 @@
         "OPENAI_REALTIME_MODEL": "gpt-realtime-2.1",
         "MAIL_FROM": "noreply@reply.example.com",
         "PUBLIC_BASE_URL": "https://reply.sample-kobo.example.com",
-        "INQUIRY_SERVICE_STATE": "unreleased"
+        "INQUIRY_SERVICE_STATE": "unreleased",
+        "PHONE_RECEPTION_STATE": "unreleased"
       },
       "send_email": [{ "name": "EMAIL" }],
       "durable_objects": { "bindings": [{ "name": "INQUIRY_CALL_SESSION", "class_name": "InquiryCallSession" }] },
@@ -43,7 +44,8 @@
   "r2_buckets": [{ "binding": "RECORDINGS", "bucket_name": "sample-kobo-reply-recordings" }],
   "vars": {
     "OPENAI_REALTIME_MODEL": "gpt-realtime-2.1",
-    "INQUIRY_SERVICE_STATE": "unreleased"
+    "INQUIRY_SERVICE_STATE": "unreleased",
+    "PHONE_RECEPTION_STATE": "unreleased"
   },
   "observability": { "enabled": false }
 }

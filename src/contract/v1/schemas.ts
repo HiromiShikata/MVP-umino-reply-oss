@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { PERMISSIONS } from '../../domain/entity/permission/Permission';
+import { phoneReceptionModes, phoneRecordingModes } from '../../domain/entity/phone-line/PhoneLineModes';
 
 export const sessionCreateSchema = z.object({
   email: z.string().trim().email().max(254),
@@ -140,6 +141,8 @@ export const phoneSettingsSchema = z.object({
   outOfHoursGuidance: z.string().max(500),
   handoffDestination: z.string().trim().max(30).nullable(),
   organizationId: z.string().max(100).nullable().optional(),
+  receptionMode: z.enum(phoneReceptionModes).optional(),
+  recordingMode: z.enum(phoneRecordingModes).optional(),
 });
 
 export const inquiryMessageReplySchema = z.object({ body: z.string().trim().min(1).max(2000) });

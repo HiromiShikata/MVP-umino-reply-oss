@@ -85,6 +85,7 @@ export const createFixtureApp = async (
     readonly googleIdTokenVerifier?: { verify(idToken: string): Promise<{ email: string } | null> };
     readonly mailFailure?: boolean;
     readonly publicBaseUrl?: string;
+    readonly phoneReceptionState?: 'released' | 'unreleased';
   } = {},
 ) => {
   const { db } = await createFixtureDatabase();
@@ -109,6 +110,7 @@ export const createFixtureApp = async (
     recordings,
     publicBaseUrl: options.publicBaseUrl ?? 'https://reply.example.test',
     inquiryServiceState: 'released',
+    phoneReceptionState: options.phoneReceptionState ?? 'unreleased',
   });
   return { app, db, recordings, mail: { sent } };
 };
