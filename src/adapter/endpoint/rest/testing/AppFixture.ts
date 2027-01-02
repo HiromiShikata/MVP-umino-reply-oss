@@ -86,6 +86,8 @@ export const createFixtureApp = async (
     readonly mailFailure?: boolean;
     readonly publicBaseUrl?: string;
     readonly phoneReceptionState?: 'released' | 'unreleased';
+    readonly notificationWebhookKey?: string;
+    readonly notificationFetch?: typeof fetch;
   } = {},
 ) => {
   const { db } = await createFixtureDatabase();
@@ -111,6 +113,8 @@ export const createFixtureApp = async (
     publicBaseUrl: options.publicBaseUrl ?? 'https://reply.example.test',
     inquiryServiceState: 'released',
     phoneReceptionState: options.phoneReceptionState ?? 'unreleased',
+    notificationWebhookKey: options.notificationWebhookKey,
+    notificationFetch: options.notificationFetch,
   });
   return { app, db, recordings, mail: { sent } };
 };
