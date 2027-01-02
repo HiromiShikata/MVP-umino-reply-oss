@@ -16,13 +16,15 @@ const insertAssignment = (db: { exec: (sql: string) => void }) => {
 };
 
 describe('tenant phone number assignment handler', () => {
-  it('keeps the route absent when the phone-number-pool flag is off', async () => {
-    const { app } = await createFixtureApp();
+  it('returns a null assignment when the phone-number-pool flag is off', async () => {
+    const { app, db } = await createFixtureApp();
+    insertAssignment(db);
     const response = await app.request(assignmentPath, {
       headers: { cookie: await signIn(app, SIGN_IN_EMAIL.owner) },
     });
 
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ assignment: null });
   });
 
   it('returns the active assignment without exposing consent or user fields', async () => {
@@ -47,6 +49,20 @@ describe('tenant phone number assignment handler', () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ assignment: null });
+  });
+
+  it('keeps phone settings authorization when the phone-number-pool flag is off', async () => {
+    const { app, db } = await createFixtureApp();
+    insertAssignment(db);
+    const cookie = await signIn(app, SIGN_IN_EMAIL.staff);
+
+    const settingsResponse = await app.request(`/api/v1/tenants/${TENANT_SAMPLE_KOBO}/settings/phone`, {
+      headers: { cookie },
+    });
+    const assignmentResponse = await app.request(assignmentPath, { headers: { cookie } });
+
+    expect(settingsResponse.status).toBe(403);
+    expect(assignmentResponse.status).toBe(settingsResponse.status);
   });
 
   it("uses the phone settings endpoint's authorization for callers without access", async () => {
