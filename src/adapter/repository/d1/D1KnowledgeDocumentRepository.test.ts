@@ -22,8 +22,8 @@ const createDatabase = (): DatabaseSync => {
   db.exec(`
     INSERT INTO knowledge_documents (id, tenant_id, organization_id, title, body, source_url, status, updated_at, answer_audience) VALUES
       ('doc-everyone', 'tenant-sample', NULL, '公開', 'body', NULL, 'published', '2026-12-28T00:00:00.000Z', 'everyone'),
-      ('doc-limited-company', 'tenant-sample', NULL, '限定会社', 'secret-company', NULL, 'published', '2026-12-28T00:00:00.000Z', 'limited'),
-      ('doc-limited-industry', 'tenant-sample', NULL, '限定業種', 'secret-industry', NULL, 'published', '2026-12-28T00:00:00.000Z', 'limited'),
+      ('doc-limited-company', 'tenant-sample', NULL, '限定会社', 'secret-company', NULL, 'published', '2026-12-28T00:00:00.000Z', 'caller_companies'),
+      ('doc-limited-industry', 'tenant-sample', NULL, '限定業種', 'secret-industry', NULL, 'published', '2026-12-28T00:00:00.000Z', 'industries'),
       ('doc-draft', 'tenant-sample', NULL, '下書き', 'draft', NULL, 'draft', '2026-12-28T00:00:00.000Z', 'everyone');
   `);
   return db;
@@ -70,7 +70,7 @@ describe('published knowledge read paths exclude limited documents', () => {
     );
     db.exec("INSERT INTO industries (id, tenant_id, name) VALUES ('industry-a', 'tenant-sample', 'Fictional Retail')");
     db.exec(
-      "INSERT INTO knowledge_document_industries (knowledge_document_id, industry_id, tenant_id, answers_to_claimed_industry) VALUES ('doc-limited-industry', 'industry-a', 'tenant-sample', 1)",
+      "INSERT INTO knowledge_document_industries (knowledge_document_id, industry_id, tenant_id) VALUES ('doc-limited-industry', 'industry-a', 'tenant-sample')",
     );
     const rows = db
       .prepare(
@@ -78,13 +78,13 @@ describe('published knowledge read paths exclude limited documents', () => {
       )
       .all() as { id: string; answer_audience: string }[];
     expect(rows).toEqual([
-      { id: 'doc-limited-company', answer_audience: 'limited' },
-      { id: 'doc-limited-industry', answer_audience: 'limited' },
+      { id: 'doc-limited-company', answer_audience: 'caller_companies' },
+      { id: 'doc-limited-industry', answer_audience: 'industries' },
     ]);
     expect(
       db
         .prepare(
-          "SELECT answers_to_claimed_industry FROM knowledge_document_industries WHERE knowledge_document_id = 'doc-limited-industry'",
+          "SELECT answers_to_claimed_industry FROM knowledge_documents WHERE id = 'doc-limited-industry'",
         )
         .get(),
     ).toMatchObject({ answers_to_claimed_industry: 1 });

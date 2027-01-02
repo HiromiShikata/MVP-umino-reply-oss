@@ -68,7 +68,7 @@ describe('selectAnswerableDocuments', () => {
     ],
     [
       'claimed industry alone does not open limited documents when the opt-in is off',
-      { ...baseInput, callerPhoneNumber: UNREGISTERED_PHONE, claimedIndustryId: 'industry-y' },
+      { ...baseInput, callerPhoneNumber: UNREGISTERED_PHONE, claimedIndustryId: 'industry-x' },
       ['doc-everyone'],
     ],
     [

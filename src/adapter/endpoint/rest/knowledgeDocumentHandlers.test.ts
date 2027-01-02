@@ -94,10 +94,28 @@ describe('knowledge document handlers', () => {
   it('creates and reads back each answer audience kind, while an omitted update keeps the current audience', async () => {
     const { app, db } = await createFixtureApp({ phoneReceptionState: 'released' });
     const cookie = await signIn(app, SIGN_IN_EMAIL.owner);
+    const industryResponse = await app.request(`/api/v1/tenants/${TENANT_SAMPLE_KOBO}/industries`, {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Fictional Audience Industry' }),
+    });
+    expect(industryResponse.status).toBe(201);
+    const industry = (await industryResponse.json()) as { id: string };
+    const companyResponse = await app.request(`/api/v1/tenants/${TENANT_SAMPLE_KOBO}/caller-companies`, {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Fictional Audience Company',
+        industryId: industry.id,
+        phoneNumbers: ['03-1234-0300'],
+      }),
+    });
+    expect(companyResponse.status).toBe(201);
+    const company = (await companyResponse.json()) as { id: string };
     const audiences = [
       { kind: 'everyone' },
-      { kind: 'caller_companies', callerCompanyIds: ['company-a'] },
-      { kind: 'industries', industryIds: ['industry-a'], answersToClaimedIndustry: false },
+      { kind: 'caller_companies', callerCompanyIds: [company.id] },
+      { kind: 'industries', industryIds: [industry.id], answersToClaimedIndustry: false },
     ];
     for (const [index, answerAudience] of audiences.entries()) {
       const created = await app.request(base, {
@@ -107,6 +125,7 @@ describe('knowledge document handlers', () => {
           title: `Audience ${index}`,
           body: 'Fictional answer',
           organizationId: null,
+          sourceUrl: null,
           answerAudience,
         }),
       });
@@ -128,7 +147,7 @@ describe('knowledge document handlers', () => {
         }),
       });
       expect(omitted.status).toBe(200);
-      expect((await omitted.json()).answerAudience).toEqual(answerAudience);
+      expect(((await omitted.json()) as { answerAudience?: unknown }).answerAudience).toEqual(answerAudience);
     }
     expect(
       db.prepare("SELECT COUNT(*) AS count FROM audit_logs WHERE action = 'knowledge.audience.change'").get(),
@@ -157,7 +176,7 @@ describe('knowledge document handlers', () => {
       expect(response.status).toBe(400);
     }
     const readBack = await app.request(`${base}/${created.id}`, { headers: { cookie } });
-    expect((await readBack.json()).title).toBe('Audience validation');
+    expect(((await readBack.json()) as { title: string }).title).toBe('Audience validation');
   });
 
   it('ignores answerAudience writes while phone reception is unreleased', async () => {
@@ -165,6 +184,6 @@ describe('knowledge document handlers', () => {
     const cookie = await signIn(app, SIGN_IN_EMAIL.owner);
     const created = await createDocument(app, cookie, 'Flag off audience', null);
     expect(created.status).toBe(201);
-    expect((await created.json()).answerAudience).toEqual({ kind: 'everyone' });
+    expect(((await created.json()) as { answerAudience?: unknown }).answerAudience).toEqual({ kind: 'everyone' });
   });
 });

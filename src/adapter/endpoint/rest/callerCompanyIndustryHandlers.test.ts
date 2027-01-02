@@ -36,7 +36,7 @@ describe('caller company and industry handlers', () => {
   it('rejects another tenant, a user without KnowledgeManagement, and every endpoint while the flag is off', async () => {
     const { app } = await createFixtureApp({ phoneReceptionState: 'released' });
     const otherCookie = await signIn(app, SIGN_IN_EMAIL.otherOwner);
-    const otherTenantResponse = await app.request(`/api/v1/tenants/${TENANT_OTHER}/industries`, {
+    const otherTenantResponse = await app.request(industriesPath, {
       headers: { cookie: otherCookie },
     });
     expect([403, 404]).toContain(otherTenantResponse.status);
