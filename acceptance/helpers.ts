@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { type APIRequestContext, expect, type Page, request, test } from '@playwright/test';
 import type { ApiSessionUser, TenantListResponse } from '../src/contract/v1/dto';
 import { visibleTextContrast } from './contrast';
+import { formatOverflowReport, type OverflowOffender, type OverflowSnapshot } from './overflow-report';
 
 export type SeedAccount = { email: string; password: string };
 
@@ -86,10 +87,43 @@ export const placeholderText = 'この画面は次の工程で作ります';
 export const isPlaceholder = async (page: Page): Promise<boolean> =>
   (await page.locator('body').innerText()).includes(placeholderText);
 
+export const collectOverflowSnapshot = (page: Page): Promise<OverflowSnapshot> =>
+  page.evaluate(() => {
+    const clientWidth = document.documentElement.clientWidth;
+    const offenders: OverflowOffender[] = [];
+    for (const element of Array.from(document.querySelectorAll<HTMLElement>('body *'))) {
+      const box = element.getBoundingClientRect();
+      if (box.width === 0 || box.right <= clientWidth + 0.5) continue;
+      offenders.push({
+        tag: element.tagName.toLowerCase(),
+        role: element.getAttribute('role'),
+        className: typeof element.className === 'string' ? element.className : '',
+        text: element.textContent ?? '',
+        left: box.left,
+        right: box.right,
+      });
+    }
+    offenders.sort((a, b) => b.right - a.right);
+    const openDialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]'))
+      .filter((dialog) => dialog.getClientRects().length > 0)
+      .map((dialog) => dialog.getAttribute('aria-label') ?? dialog.textContent ?? '');
+    return {
+      url: window.location.href,
+      openDialogs,
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth,
+      offenders: offenders.slice(0, 10),
+    };
+  });
+
 export const expectNoHorizontalOverflow = async (page: Page) => {
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
-    .toBe(await page.evaluate(() => document.documentElement.clientWidth));
+  try {
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBe(await page.evaluate(() => document.documentElement.clientWidth));
+  } catch {
+    throw new Error(formatOverflowReport(await collectOverflowSnapshot(page)));
+  }
 };
 
 export const assertKeyboardBehavior = async (page: Page): Promise<void> => {
@@ -181,8 +215,10 @@ export const checkRenderedScreen = async (
     if (await isPlaceholder(page)) failures.push(`${label}: shows the placeholder instead of the screen`);
     try {
       await expectNoHorizontalOverflow(page);
-    } catch {
-      failures.push(`${label}: content is wider than the screen`);
+    } catch (error) {
+      failures.push(
+        `${label}: content is wider than the screen\n${error instanceof Error ? error.message : String(error)}`,
+      );
     }
     if (withKeyboard) {
       try {
