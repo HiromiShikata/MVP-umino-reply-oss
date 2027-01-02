@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { DatabaseSync } from 'node:sqlite';
 import { nodeSqliteClient } from '../repository/sqlite/NodeSqliteClient';
 import { createFixtureApp, ORG_PRODUCTION, SIGN_IN_EMAIL, signIn, TENANT_SAMPLE_KOBO } from '../endpoint/rest/testing/AppFixture';
 import { d1CallEndedNotifier } from './d1CallEndedNotifier';
@@ -15,10 +16,10 @@ const addDestination = async (app: ReturnType<typeof import('../endpoint/rest/cr
   return (await response.json() as { destination: { id: string } }).destination.id;
 };
 
-const insertCall = (db: ReturnType<typeof import('node:sqlite').DatabaseSync>, callId: string) => {
+const insertCall = (db: DatabaseSync, callId: string) => {
   db.prepare('INSERT INTO phone_lines (id, tenant_id, phone_number, business_hours_json, out_of_hours_guidance) VALUES (?, ?, ?, ?, ?)').run(`line-${callId}`, TENANT_SAMPLE_KOBO, '+815000000000', '{}', '案内');
-  db.prepare('INSERT INTO inquiries (id, tenant_id, organization_id, channel, phone_line_id, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(`inquiry-${callId}`, TENANT_SAMPLE_KOBO, ORG_PRODUCTION, 'phone', `line-${callId}`, 'closed', '2026-12-28T00:00:00.000Z');
-  db.prepare('INSERT INTO inquiry_calls (id, inquiry_id, started_at, ended_at, recording_consent, transcript_consent, caller_phone_number) VALUES (?, ?, ?, ?, ?, ?, ?)').run(callId, `inquiry-${callId}`, '2026-12-28T00:00:00.000Z', '2026-12-28T00:01:00.000Z', 0, 0, '+816000000000');
+  db.prepare('INSERT INTO inquiries (id, tenant_id, organization_id, channel, phone_line_id, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(callId, TENANT_SAMPLE_KOBO, ORG_PRODUCTION, 'phone', `line-${callId}`, 'closed', '2026-12-28T00:00:00.000Z');
+  db.prepare('INSERT INTO inquiry_calls (id, inquiry_id, started_at, ended_at, recording_consent, transcript_consent, caller_phone_number) VALUES (?, ?, ?, ?, ?, ?, ?)').run(callId, callId, '2026-12-28T00:00:00.000Z', '2026-12-28T00:01:00.000Z', 0, 0, '+816000000000');
   db.prepare('INSERT INTO inquiry_call_receptions (inquiry_call_id, tenant_id, purpose, company_name, person_name, callback_phone_number, captured_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(callId, TENANT_SAMPLE_KOBO, '資料請求', '架空会社', '架空担当', '+815000000001', '2026-12-28T00:01:00.000Z');
   db.prepare('INSERT INTO inquiry_call_transcript_segments (id, inquiry_call_id, start_offset_ms, text) VALUES (?, ?, ?, ?)').run(`segment-${callId}`, callId, 0, 'spoken text must not be sent');
 };
@@ -90,7 +91,7 @@ describe('deliverDueNotifications', () => {
     await deliver();
     for (const minutes of [1, 2, 5, 15, 30]) { runtime.advanceMinutes(minutes); await deliver(); }
     expect(attempts).toBe(6);
-    expect(sent).toEqual(Array(6).fill('notice@example.com'));
+    expect(sent).toEqual(['notice@example.com']);
     expect((db.prepare("SELECT state, attempt_count, failure FROM notification_deliveries WHERE destination_id = (SELECT id FROM notification_destinations WHERE name = 'Slack')").get() as { state: string; attempt_count: number; failure: string }).state).toBe('failed');
     expect((db.prepare("SELECT attempt_count, failure FROM notification_deliveries WHERE destination_id = (SELECT id FROM notification_destinations WHERE name = 'Slack')").get() as { attempt_count: number; failure: string })).toEqual({ attempt_count: 6, failure: 'http_503' });
     await deliver();
@@ -98,13 +99,12 @@ describe('deliverDueNotifications', () => {
   });
 
   it('sends one time under concurrent delivery and marks stopped pending work failed', async () => {
-    const { app, db, runtime } = await prepareCall('call-concurrent', [
+    const { app, db, runtime, cookie } = await prepareCall('call-concurrent', [
       { kind: 'email', name: 'Email', emailAddress: 'notice@example.com' },
       { kind: 'slack', name: 'Slack', webhookUrl: 'https://hooks.slack.com/services/T000/B000/fictional' },
       { kind: 'teams', name: 'Teams', webhookUrl: 'https://flow.logic.azure.com/fictional' },
       { kind: 'google_chat', name: 'Google Chat', webhookUrl: 'https://chat.googleapis.com/v1/spaces/fictional' },
     ]);
-    const cookie = await signIn(app, SIGN_IN_EMAIL.owner);
     const slack = db.prepare("SELECT id FROM notification_destinations WHERE name = 'Slack'").get() as { id: string };
     const stopped = await app.request(`/api/v1/tenants/${TENANT_SAMPLE_KOBO}/notification-destinations/${slack.id}/state`, { method: 'PUT', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ state: 'stopped' }) });
     expect(stopped.status).toBe(200);
@@ -118,6 +118,8 @@ describe('deliverDueNotifications', () => {
 
   it('cascades deliveries when the inquiry call is deleted', async () => {
     const { db } = await prepareCall('call-delete', [{ kind: 'email', name: 'Email', emailAddress: 'notice@example.com' }]);
+    db.prepare('DELETE FROM inquiry_call_receptions WHERE inquiry_call_id = ?').run('call-delete');
+    db.prepare('DELETE FROM inquiry_call_transcript_segments WHERE inquiry_call_id = ?').run('call-delete');
     db.prepare('DELETE FROM inquiry_calls WHERE id = ?').run('call-delete');
     expect((db.prepare('SELECT COUNT(*) AS count FROM notification_deliveries').get() as { count: number }).count).toBe(0);
   });

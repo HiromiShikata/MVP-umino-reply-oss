@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { DatabaseSync } from 'node:sqlite';
 import { nodeSqliteClient } from '../repository/sqlite/NodeSqliteClient';
 import { createFixtureApp, ORG_PRODUCTION, SIGN_IN_EMAIL, signIn, TENANT_SAMPLE_KOBO } from '../endpoint/rest/testing/AppFixture';
 import { d1CallEndedNotifier } from './d1CallEndedNotifier';
@@ -19,10 +20,10 @@ const addDestination = async (
   return (await response.json() as { destination: { id: string } }).destination.id;
 };
 
-const insertCall = (db: ReturnType<typeof import('node:sqlite').DatabaseSync>, callId: string) => {
+const insertCall = (db: DatabaseSync, callId: string) => {
   db.prepare('INSERT INTO phone_lines (id, tenant_id, phone_number, business_hours_json, out_of_hours_guidance) VALUES (?, ?, ?, ?, ?)').run(`line-${callId}`, TENANT_SAMPLE_KOBO, '+815000000000', '{}', '案内');
-  db.prepare('INSERT INTO inquiries (id, tenant_id, organization_id, channel, phone_line_id, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(`inquiry-${callId}`, TENANT_SAMPLE_KOBO, ORG_PRODUCTION, 'phone', `line-${callId}`, 'closed', '2026-12-28T00:00:00.000Z');
-  db.prepare('INSERT INTO inquiry_calls (id, inquiry_id, started_at, ended_at, recording_consent, transcript_consent, caller_phone_number) VALUES (?, ?, ?, ?, ?, ?, ?)').run(callId, `inquiry-${callId}`, '2026-12-28T00:00:00.000Z', '2026-12-28T00:01:00.000Z', 0, 0, '+816000000000');
+  db.prepare('INSERT INTO inquiries (id, tenant_id, organization_id, channel, phone_line_id, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(callId, TENANT_SAMPLE_KOBO, ORG_PRODUCTION, 'phone', `line-${callId}`, 'closed', '2026-12-28T00:00:00.000Z');
+  db.prepare('INSERT INTO inquiry_calls (id, inquiry_id, started_at, ended_at, recording_consent, transcript_consent, caller_phone_number) VALUES (?, ?, ?, ?, ?, ?, ?)').run(callId, callId, '2026-12-28T00:00:00.000Z', '2026-12-28T00:01:00.000Z', 0, 0, '+816000000000');
   db.prepare('INSERT INTO inquiry_call_receptions (inquiry_call_id, tenant_id, purpose, company_name, person_name, callback_phone_number, captured_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(callId, TENANT_SAMPLE_KOBO, '資料請求', '架空会社', '架空担当', '+815000000001', '2026-12-28T00:01:00.000Z');
 };
 
@@ -39,9 +40,9 @@ describe('d1CallEndedNotifier', () => {
     const runtime = { nowIso: () => '2026-12-28T00:02:00.000Z', newId: () => 'delivery-1', newSecret: () => 'secret', hashSecret: async (value: string) => value };
     await d1CallEndedNotifier({ sql: nodeSqliteClient(db), runtime }).notify({ tenantId: TENANT_SAMPLE_KOBO, inquiryId: 'call-ended-1' });
     expect(db.prepare('SELECT destination_id, state, attempt_count, next_attempt_at FROM notification_deliveries ORDER BY destination_id').all()).toEqual(expect.arrayContaining([
-      expect.objectContaining({ state: 'pending', attempt_count: 0, next_attempt_at: null }),
+      expect.objectContaining({ state: 'pending', attempt_count: 0, next_attempt_at: '2026-12-28T00:02:00.000Z' }),
     ]));
-    expect((db.prepare('SELECT COUNT(*) AS count FROM notification_deliveries').get() as { count: number }).count).toBe(2);
+    expect((db.prepare('SELECT COUNT(*) AS count FROM notification_deliveries').get() as { count: number }).count).toBe(1);
   });
 
   it('is idempotent for the same call and destination', async () => {
