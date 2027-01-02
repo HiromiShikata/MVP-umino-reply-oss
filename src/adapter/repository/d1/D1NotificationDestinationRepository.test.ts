@@ -15,9 +15,9 @@ describe('d1NotificationDestinationRepository.findSecret', () => {
 
     const repository = d1NotificationDestinationRepository(nodeSqliteClient(db));
 
-    expect(
-      await repository.findSecret({ tenantId: TENANT_SAMPLE_KOBO, destinationId: 'destination-sample' }),
-    ).toBe('encrypted-sample');
+    expect(await repository.findSecret({ tenantId: TENANT_SAMPLE_KOBO, destinationId: 'destination-sample' })).toBe(
+      'encrypted-sample',
+    );
     expect(
       await repository.findSecret({ tenantId: TENANT_SAMPLE_KOBO, destinationId: 'destination-other' }),
     ).toBeNull();
