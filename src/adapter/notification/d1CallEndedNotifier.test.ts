@@ -42,6 +42,41 @@ const insertCall = (db: DatabaseSync, callId: string) => {
 };
 
 describe('d1CallEndedNotifier', () => {
+  it('creates every destination delivery and reports each row creation failure', async () => {
+    const runCalls: string[] = [];
+    const reported: unknown[] = [];
+    const sql = {
+      all: async <T>() => [{ id: 'destination-1' }, { id: 'destination-2' }, { id: 'destination-3' }] as T[],
+      first: async <T>() => null as T | null,
+      run: async (_statement: string, parameters: readonly (string | number | null)[]) => {
+        const destinationId = parameters[3];
+        if (typeof destinationId !== 'string') throw new Error('destination id is missing');
+        runCalls.push(destinationId);
+        if (destinationId !== 'destination-1') throw new Error(`failed ${destinationId}`);
+      },
+    };
+
+    await d1CallEndedNotifier({
+      sql,
+      runtime: {
+        nowIso: () => '2026-12-28T00:02:00.000Z',
+        newId: (() => {
+          let index = 0;
+          return () => `delivery-${++index}`;
+        })(),
+        newSecret: () => 'secret',
+        hashSecret: async (value: string) => value,
+      },
+      reportUnexpectedError: async (error) => {
+        reported.push(error);
+      },
+    }).notify({ tenantId: 'tenant-sample', inquiryId: 'call-ended-1' });
+
+    expect(runCalls).toEqual(['destination-1', 'destination-2', 'destination-3']);
+    expect(reported).toHaveLength(2);
+    expect(reported.map((error) => (error as Error).message)).toEqual(['failed destination-2', 'failed destination-3']);
+  });
+
   it('creates one due delivery for every active REST destination and never sends', async () => {
     const { app, db } = await createFixtureApp({
       phoneReceptionState: 'released',
