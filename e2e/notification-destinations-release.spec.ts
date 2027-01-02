@@ -40,7 +40,7 @@ test('released golden path adds, tests, stops and resumes an email destination',
   const destination = page.getByText('Golden Path Email', { exact: true }).locator('xpath=ancestor::li');
   await expect(destination).toContainText('golden-path@example.com');
   await destination.getByRole('button', { name: '試し送り' }).click();
-  await expect(destination).toContainText('試し送りに失敗しました');
+  await expect(destination).toContainText('試し送りに成功しました');
   await destination.getByRole('button', { name: '停止' }).click();
   await expect(destination).toContainText('停止中');
   await destination.getByRole('button', { name: '再開' }).click();
