@@ -1,5 +1,3 @@
-import { selectAnswerableDocuments } from '../../../domain/entity/caller-company/CallerAnswerScope';
-import { toE164PhoneNumber } from '../../../domain/entity/caller-company/PhoneNumberE164';
 import { phoneReceptionStateOf } from '../../../domain/entity/service-release/PhoneReceptionState';
 import { effectivePhoneLineModes } from '../../../domain/policy/PhoneLineModeSelection';
 import { isWithinReceptionHours } from '../../../domain/policy/ReceptionHours';
@@ -59,42 +57,25 @@ export class InquiryCallSessionDurableObject {
     const callerCompanyRepository = d1CallerCompanyRepository(sql);
     const industryRepository = d1IndustryRepository(sql);
     const released = phoneReceptionStateOf(this.env.PHONE_RECEPTION_STATE ?? null) === 'released';
-    const registeredCompanies = await callerCompanyRepository.listByTenant(line.tenantId);
+    const knowledgeDocumentsPromise = released ? knowledgeRepository.listByTenant(line.tenantId) : null;
+    const registeredCompaniesPromise = released ? callerCompanyRepository.listByTenant(line.tenantId) : null;
     const answerableDeps = {
       knowledgeDocumentRepository: {
         listPublished: async (tenantId: string) =>
-          (await knowledgeRepository.listByTenant(tenantId))
-            .filter((document) => document.status === 'published')
-            .map((document) => ({ ...document, audience: document.answerAudience ?? { kind: 'everyone' as const } })),
-      },
-      callerAnswerScope: (input: {
-        tenantId: string;
-        callerPhoneNumber: string | null;
-        claimedIndustryId: string | null;
-        documents: readonly {
-          id: string;
-          tenantId: string;
-          title: string;
-          body: string;
-          audience?: Parameters<typeof selectAnswerableDocuments>[0]['documents'][number]['audience'];
-        }[];
-      }) => {
-        return selectAnswerableDocuments({
-          ...input,
-          callerPhoneNumber: input.callerPhoneNumber === null ? null : toE164PhoneNumber(input.callerPhoneNumber),
-          documents: input.documents.map((document) => ({
-            ...document,
-            audience: document.audience ?? { kind: 'everyone' as const },
-          })),
-          registeredCallerPhoneNumbers: registeredCompanies.flatMap((company) =>
-            company.phoneNumbers.map((phoneNumber) => ({
-              tenantId: company.tenantId,
-              callerCompanyId: company.id,
-              industryId: company.industryId,
-              phoneNumber: phoneNumber as never,
+          ((await knowledgeDocumentsPromise) ?? [])
+            .filter((document) => document.tenantId === tenantId && document.status === 'published')
+            .map((document) => ({
+              id: document.id,
+              tenantId: document.tenantId,
+              title: document.title,
+              body: document.body,
+              audience: document.answerAudience ?? { kind: 'everyone' as const },
+              status: document.status,
             })),
-          ),
-        });
+      },
+      callerCompanyRepository: {
+        listByTenant: async (tenantId: string) =>
+          ((await registeredCompaniesPromise) ?? []).filter((company) => company.tenantId === tenantId),
       },
     };
     const documents = released
