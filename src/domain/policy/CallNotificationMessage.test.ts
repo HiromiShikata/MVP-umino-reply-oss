@@ -3,7 +3,10 @@ import { callNotificationMessage, neutralizeSpokenText } from './CallNotificatio
 
 describe('neutralizeSpokenText', () => {
   it.each([
-    ['a\nb\r<c>@d*e_f~g`h[i] https://evil.example.com name.tld', 'ab（c）＠d＊e＿f～g｀h（i） https：//evil．example．com name．tld'],
+    [
+      'a\nb\r<c>@d*e_f~g`h[i] https://evil.example.com name.tld',
+      'ab（c）＠d＊e＿f～g｀h（i） https：//evil．example．com name．tld',
+    ],
     ['数字 123-日本語', '数字 123-日本語'],
   ])('neutralizes spoken formatting and links', (value, expected) => {
     expect(neutralizeSpokenText(value)).toBe(expected);
