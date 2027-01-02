@@ -188,6 +188,26 @@ export const API_V1_ENDPOINTS: readonly EndpointDefinition[] = [
   },
 
   {
+    id: 'admin.phoneNumberPool.list',
+    method: 'GET',
+    path: '/admin/phone-number-pool',
+    auth: SUPER_ADMIN,
+    screens: [],
+    implemented: true,
+    request: null,
+    response: 'PhoneNumberPoolListResponse',
+  },
+  {
+    id: 'admin.phoneNumberPool.register',
+    method: 'POST',
+    path: '/admin/phone-number-pool',
+    auth: SUPER_ADMIN,
+    screens: [],
+    implemented: true,
+    request: 'PhoneNumberPoolRegisterRequest',
+    response: 'PhoneNumberPoolEntryResponse',
+  },
+  {
     id: 'admin.tenant.list',
     method: 'GET',
     path: '/admin/tenants',
@@ -512,6 +532,16 @@ export const API_V1_ENDPOINTS: readonly EndpointDefinition[] = [
     implemented: true,
     request: 'PhoneSettingsDto',
     response: 'PhoneSettingsDto',
+  },
+  {
+    id: 'settings.phoneNumberAssignment.read',
+    method: 'GET',
+    path: '/tenants/:tenantId/phone-number-assignment',
+    auth: perm('ResponseSettings'),
+    screens: [11],
+    implemented: true,
+    request: null,
+    response: 'TenantPhoneNumberAssignmentResponse',
   },
 
   {

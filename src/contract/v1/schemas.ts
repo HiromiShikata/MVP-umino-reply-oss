@@ -158,3 +158,9 @@ export const inquiryListQuerySchema = z.object({
 });
 
 export const tenantPhoneNumberSchema = z.object({ phoneNumber: z.string().regex(/^\+[1-9][0-9]{7,14}$/) });
+
+export const phoneNumberPoolRegisterSchema = z.object({
+  phoneNumber: z.string().regex(/^\+[1-9][0-9]{6,14}$/),
+  providerNumberId: z.string().trim().min(1).max(200),
+  assignableFrom: z.string().datetime(),
+});

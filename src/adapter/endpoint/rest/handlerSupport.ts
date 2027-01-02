@@ -22,6 +22,7 @@ export interface HandlerDependencies {
   readonly answerEngine?: AnswerEnginePort;
   readonly inquiryHandoffNotifier?: InquiryHandoffNotifier;
   readonly visitorRequestsPerMinute?: number;
+  readonly phoneNumberPoolEnabled?: boolean;
   readonly googleIdTokenVerifier?: GoogleIdTokenVerifier;
   readonly googleClientId?: string;
   readonly mail?: MailPort;

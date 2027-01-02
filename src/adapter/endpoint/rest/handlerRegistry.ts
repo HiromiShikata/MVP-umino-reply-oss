@@ -13,6 +13,8 @@ import { inquiryHandlers } from './inquiryHandlers';
 import { invitationHandlers } from './invitationHandlers';
 import { knowledgeDocumentHandlers } from './knowledgeDocumentHandlers';
 import { organizationHandlers } from './organizationHandlers';
+import { phoneNumberAssignmentHandlers } from './phoneNumberAssignmentHandlers';
+import { phoneNumberPoolHandlers } from './phoneNumberPoolHandlers';
 import { roleHandlers } from './roleHandlers';
 import { serviceReleaseHandlers } from './serviceReleaseHandlers';
 import { sessionHandlers } from './sessionHandlers';
@@ -31,6 +33,8 @@ const HANDLER_FACTORIES: readonly ((dependencies: HandlerDependencies) => Handle
   knowledgeDocumentHandlers,
   inquiryHandlers,
   organizationHandlers,
+  phoneNumberPoolHandlers,
+  phoneNumberAssignmentHandlers,
   roleHandlers,
   sessionHandlers,
   serviceReleaseHandlers,
