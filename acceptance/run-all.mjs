@@ -66,7 +66,8 @@ const redactForbiddenOutput = (output) =>
     .join('');
 const { trialQuestions, phoneSimulator, canaryFile } = resolveInputs(options, acceptanceRoot);
 const onlyNames = options.get('only')?.split(',');
-const usePhone = onlyNames === undefined || onlyNames.some((name) => name === 'phone' || name === 'consent');
+const usePhone =
+  onlyNames === undefined || onlyNames.some((name) => name === 'phone' || name === 'consent' || name === 'screens');
 const project = options.get('project');
 const repoRoot = resolve(options.get('product-dir') ?? join(acceptanceRoot, '..'));
 const aiBaseUrl = options.get('ai-base-url');
@@ -438,7 +439,7 @@ const plantIsolationRows = () => {
     ],
     [
       'inquiry_handoffs',
-      `INSERT OR REPLACE INTO inquiry_handoffs (id, inquiry_id, reason, contact_email, contact_phone, status) VALUES ('isolation-other-handoff', 'isolation-other-web-inquiry', 'Isolation handoff', NULL, NULL, 'waiting')`,
+      `INSERT OR REPLACE INTO inquiry_handoffs (id, inquiry_id, reason, contact_email, contact_phone, status) VALUES ('isolation-other-handoff', 'isolation-other-web-inquiry', 'ungrounded_answer', NULL, NULL, 'waiting')`,
     ],
     [
       'audit_logs',
