@@ -40,11 +40,9 @@ const unexpected = (name: string) => (): never => {
 };
 
 interface PoolScript {
-  // Returned in call order by findActiveAssignment; the last value repeats.
   readonly activeReads: readonly (PhoneNumberAssignment | null)[];
   readonly vacancies: number;
   readonly candidates: readonly PhoneNumberPoolEntry[];
-  // Returned in call order by claimNumber; once exhausted, every claim is 'number_taken'.
   readonly claims: readonly ClaimResult[];
 }
 
@@ -220,7 +218,6 @@ describe('phoneNumberAssign', () => {
 
     await t.assign({ tenantId: TENANT, consent: CONSENT });
 
-    // runtime ids: id-1 = assignment id, id-2 = phone line id, id-3 = audit row id
     expect(t.audits).toEqual([
       {
         tenantId: TENANT,
