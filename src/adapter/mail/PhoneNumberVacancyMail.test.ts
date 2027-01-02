@@ -2,8 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import type { RuntimePort } from '../../domain/usecase/adapter-interface/RuntimePort';
-import { nodeSqliteClient } from '../repository/sqlite/NodeSqliteClient';
 import type { SqlClient } from '../repository/SqlClient';
+import { nodeSqliteClient } from '../repository/sqlite/NodeSqliteClient';
 import { phoneNumberVacancyMail } from './PhoneNumberVacancyMail';
 
 const root = new URL('../../../', import.meta.url).pathname;
@@ -26,7 +26,9 @@ const runtime: RuntimePort = {
   hashSecret: async () => 'unused',
 };
 
-const createNotifier = (to: string | undefined): { db: DatabaseSync; sql: SqlClient; notifier: ReturnType<typeof phoneNumberVacancyMail> } => {
+const createNotifier = (
+  to: string | undefined,
+): { db: DatabaseSync; sql: SqlClient; notifier: ReturnType<typeof phoneNumberVacancyMail> } => {
   const db = createDatabaseThroughMigration0025();
   const sql = nodeSqliteClient(db);
   return { db, sql, notifier: phoneNumberVacancyMail({ to, sql, runtime }) };

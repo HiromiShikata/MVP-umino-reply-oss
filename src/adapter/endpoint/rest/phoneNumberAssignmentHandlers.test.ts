@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createFixtureApp, SIGN_IN_EMAIL, TENANT_SAMPLE_KOBO, signIn } from './testing/AppFixture';
+import { createFixtureApp, SIGN_IN_EMAIL, signIn, TENANT_SAMPLE_KOBO } from './testing/AppFixture';
 
 const assignmentPath = `/api/v1/tenants/${TENANT_SAMPLE_KOBO}/phone-number-assignment`;
 const assignedAt = '2027-01-01T00:00:00.000Z';
