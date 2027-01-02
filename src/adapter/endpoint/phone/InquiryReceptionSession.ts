@@ -7,14 +7,17 @@ import {
 } from '../../../domain/policy/PhoneConsentQuestion';
 import {
   emptyReceptionIntakeAnswers,
+  isReadbackRejected,
+  maxReceptionCallMs,
   maxReceptionIntakeAsks,
   nextReceptionIntakeItem,
   type ReceptionIntakeAnswers,
   type ReceptionIntakeItem,
+  receptionIntakeItemNamed,
 } from '../../../domain/policy/ReceptionIntake';
 import { spokenPhoneNumber } from '../../../domain/policy/SpokenPhoneNumber';
 import type { CallEndedNotifier } from '../../../domain/usecase/adapter-interface/CallEndedNotifier';
-import type { RealtimeConnection } from './InquiryCallSession';
+import { type HandoffReason, handoffSentence, type RealtimeConnection, withdrawalSentence } from './InquiryCallSession';
 
 export interface InquiryReceptionStore {
   recordConsent(consentType: 'recording' | 'transcript', granted: boolean): Promise<void>;
@@ -24,6 +27,10 @@ export interface InquiryReceptionStore {
   recordAiCost(costMicroYen: number): Promise<void>;
   saveReception(answers: ReceptionIntakeAnswers): Promise<void>;
   endCall(endedAt: string): Promise<void>;
+  isAiSpendLimitReached(): Promise<boolean>;
+  recordHandoff(reason: HandoffReason): Promise<void>;
+  recordContactPhone(phone: string): Promise<void>;
+  withdrawCallContent(withdrawnAt: string): Promise<void>;
 }
 
 export interface InquiryReceptionSessionDeps {
@@ -51,6 +58,7 @@ export const intakeQuestions: Readonly<Record<Exclude<ReceptionIntakeItem, 'call
 
 export const callbackNumberQuestion = '折り返しのお電話番号をお聞かせください。';
 export const closingSentence = '担当の者から折り返しご連絡します。';
+export const readbackWhichQuestion = '違う項目を、ご用件、会社名、お名前、折り返し先のうちからお聞かせください。';
 export const goodbyeMarkName = 'goodbye';
 export const listenOnlyInstructions =
   'You are a reception line. Speak only the exact text given in each response instruction, and never answer questions.';
@@ -62,6 +70,9 @@ type Stage =
   | 'callback_confirm_caller'
   | 'callback_ask_number'
   | 'callback_confirm_number'
+  | 'readback'
+  | 'readback_which'
+  | 'contact'
   | 'closing';
 
 interface TwilioReceptionMessage {
@@ -69,6 +80,7 @@ interface TwilioReceptionMessage {
   readonly start?: { readonly streamSid: string };
   readonly media?: { readonly payload?: string };
   readonly mark?: { readonly name?: string };
+  readonly dtmf?: { readonly digit?: string };
 }
 
 export class InquiryReceptionSession {
@@ -83,6 +95,8 @@ export class InquiryReceptionSession {
     callbackPhoneNumber: 0,
   };
   private consentAsks = 0;
+  private readbackAsks = 0;
+  private withdrawn = false;
   private recordingConsent = false;
   private transcriptConsent = false;
   private pendingCallbackNumber: string | null = null;
@@ -116,6 +130,8 @@ export class InquiryReceptionSession {
 
   private async handleCallerMessage(raw: string): Promise<string[]> {
     const message = JSON.parse(raw) as TwilioReceptionMessage;
+    if (this.streamSid !== '' && !this.ended && this.stage !== 'closing' && this.offsetMs() >= maxReceptionCallMs)
+      await this.giveUpAndClose();
     if (message.event === 'start' && message.start !== undefined) {
       this.streamSid = message.start.streamSid;
       this.startedAtMs = Date.parse(this.deps.clock());
@@ -124,6 +140,8 @@ export class InquiryReceptionSession {
       this.deps.store.recordReceivedAudio(message.media.payload);
       this.deps.realtime.send(JSON.stringify({ type: 'input_audio_buffer.append', audio: message.media.payload }));
       if (this.recordingConsent) this.deps.store.appendRecordingAudio(message.media.payload);
+    } else if (message.event === 'dtmf' && message.dtmf?.digit === '9') {
+      await this.withdraw();
     } else if (message.event === 'mark' && message.mark?.name === goodbyeMarkName) {
       await this.finish();
     } else if (message.event === 'stop') {
@@ -204,18 +222,35 @@ export class InquiryReceptionSession {
 
   private async handleVisitorUtterance(text: string): Promise<void> {
     const trimmed = text.trim();
+    if (this.withdrawn || this.stage === 'closing') return;
     if (this.stage === 'recording_question' || this.stage === 'transcript_question') {
       await this.handleConsentReply(trimmed);
       return;
     }
+    if (this.transcriptConsent && trimmed !== '')
+      await this.deps.store.appendTranscriptSegment({
+        speaker: 'visitor',
+        text: trimmed,
+        startOffsetMs: this.offsetMs(),
+      });
+    if (this.stage === 'contact') {
+      await this.handleContactPhone(trimmed);
+      return;
+    }
+    if (await this.deps.store.isAiSpendLimitReached()) {
+      await this.handoff('monthly_ai_usage_limit');
+      return;
+    }
     if (this.stage === 'intake') {
-      if (this.transcriptConsent && trimmed !== '')
-        await this.deps.store.appendTranscriptSegment({
-          speaker: 'visitor',
-          text: trimmed,
-          startOffsetMs: this.offsetMs(),
-        });
       await this.handleIntakeAnswer(trimmed);
+      return;
+    }
+    if (this.stage === 'readback') {
+      await this.handleReadbackReply(trimmed);
+      return;
+    }
+    if (this.stage === 'readback_which') {
+      await this.handleReadbackWhich(trimmed);
       return;
     }
     if (this.stage === 'callback_confirm_caller') {
@@ -265,7 +300,7 @@ export class InquiryReceptionSession {
 
   private async handleIntakeAnswer(text: string): Promise<void> {
     const item = nextReceptionIntakeItem(this.answers);
-    if (item === null) return this.close();
+    if (item === null) return this.startReadback();
     if (item === 'callbackPhoneNumber') {
       this.startCallbackStep();
       return;
@@ -287,7 +322,7 @@ export class InquiryReceptionSession {
   private askNextOrClose(): void {
     const next = nextReceptionIntakeItem(this.answers);
     if (next === null) {
-      this.close();
+      this.startReadback();
       return;
     }
     if (next === 'callbackPhoneNumber') {
@@ -321,7 +356,7 @@ export class InquiryReceptionSession {
     if (answer === true && this.deps.callerPhoneNumber !== null) {
       this.answers = { ...this.answers, callbackPhoneNumber: this.deps.callerPhoneNumber };
       await this.deps.store.saveReception(this.answers);
-      this.close();
+      this.startReadback();
       return;
     }
     this.stage = 'callback_ask_number';
@@ -350,7 +385,7 @@ export class InquiryReceptionSession {
       this.answers = { ...this.answers, callbackPhoneNumber: this.pendingCallbackNumber };
       this.pendingCallbackNumber = null;
       await this.deps.store.saveReception(this.answers);
-      this.close();
+      this.startReadback();
       return;
     }
     if (this.asks.callbackPhoneNumber >= maxReceptionIntakeAsks) {
@@ -363,16 +398,113 @@ export class InquiryReceptionSession {
   }
 
   private async giveUpAndClose(): Promise<void> {
+    if (this.stage === 'closing') return;
     await this.deps.store.saveReception(this.answers);
     this.close();
   }
 
+  private startReadback(): void {
+    const { purpose, companyName, personName, callbackPhoneNumber } = this.answers;
+    if (purpose === null || companyName === null || personName === null || callbackPhoneNumber === null) {
+      this.close();
+      return;
+    }
+    this.readbackAsks = 0;
+    this.speakReadback(purpose, companyName, personName, callbackPhoneNumber);
+  }
+
+  private speakReadback(purpose: string, companyName: string, personName: string, callbackPhoneNumber: string): void {
+    this.stage = 'readback';
+    this.speak(
+      `ご用件は${purpose}、会社名は${companyName}、お名前は${personName}、折り返し先は${callbackPhoneNumber}でよろしいでしょうか。`,
+    );
+  }
+
+  private async handleReadbackReply(text: string): Promise<void> {
+    if (parseYesNo(text) === true) {
+      this.close();
+      return;
+    }
+    if (isReadbackRejected(text)) {
+      const item = receptionIntakeItemNamed(text);
+      if (item !== null) {
+        this.reaskItem(item);
+        return;
+      }
+      this.stage = 'readback_which';
+      this.speak(readbackWhichQuestion);
+      return;
+    }
+    if (this.readbackAsks >= maxReceptionIntakeAsks) {
+      await this.giveUpAndClose();
+      return;
+    }
+    this.readbackAsks += 1;
+    this.repeatReadback();
+  }
+
+  private async handleReadbackWhich(text: string): Promise<void> {
+    const item = receptionIntakeItemNamed(text);
+    if (item !== null) {
+      this.reaskItem(item);
+      return;
+    }
+    if (this.readbackAsks >= maxReceptionIntakeAsks) {
+      await this.giveUpAndClose();
+      return;
+    }
+    this.readbackAsks += 1;
+    this.speak(readbackWhichQuestion);
+  }
+
+  private repeatReadback(): void {
+    const { purpose, companyName, personName, callbackPhoneNumber } = this.answers;
+    if (purpose === null || companyName === null || personName === null || callbackPhoneNumber === null) return;
+    this.speakReadback(purpose, companyName, personName, callbackPhoneNumber);
+  }
+
+  private reaskItem(item: ReceptionIntakeItem): void {
+    this.answers = { ...this.answers, [item]: null };
+    this.asks[item] = 0;
+    if (item === 'callbackPhoneNumber') {
+      this.startCallbackStep();
+      return;
+    }
+    this.stage = 'intake';
+    this.speak(intakeQuestions[item]);
+  }
+
+  private async handleContactPhone(text: string): Promise<void> {
+    const phone = spokenPhoneNumber(text);
+    if (phone === null) return;
+    await this.deps.store.recordContactPhone(phone);
+    if (this.answers.callbackPhoneNumber === null) {
+      this.answers = { ...this.answers, callbackPhoneNumber: phone };
+      await this.deps.store.saveReception(this.answers);
+    }
+    this.close();
+  }
+
+  private async handoff(reason: HandoffReason): Promise<void> {
+    this.stage = 'contact';
+    await this.deps.store.recordHandoff(reason);
+    this.speak(handoffSentence);
+  }
+
+  private async withdraw(): Promise<void> {
+    this.withdrawn = true;
+    this.recordingConsent = false;
+    this.transcriptConsent = false;
+    await this.deps.store.withdrawCallContent(this.deps.clock());
+    this.stage = 'contact';
+    this.speak(withdrawalSentence);
+  }
+
   private close(): void {
-    const number = this.answers.callbackPhoneNumber;
-    const readback = number === null ? '' : `折り返し先は${number}です。`;
+    if (this.stage === 'closing') return;
     this.stage = 'closing';
     this.speechQueue.length = 0;
-    this.speechQueue.push({ text: `${readback}${closingSentence}`, closing: true });
+    this.speechQueue.push({ text: closingSentence, closing: true });
     if (!this.speaking) {
       const next = this.speechQueue.shift();
       if (next !== undefined) this.speakNow(next.text, true);

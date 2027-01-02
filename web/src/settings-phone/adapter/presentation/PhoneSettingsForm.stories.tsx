@@ -44,4 +44,20 @@ export const NumberSet: Story = {
     },
   },
 };
+export const ReceptionReleased: Story = {
+  args: {
+    draft: {
+      phoneNumbers: ['050-XXXX-XXXX'],
+      receptionStartTime: '09:00',
+      receptionEndTime: '22:00',
+      greetingText: 'お電話ありがとうございます。株式会社星砂ラボです。',
+      outOfHoursGuidance: '受付時間外です。',
+      handoffDestination: null,
+      organizationId: null,
+      receptionMode: 'listen_only',
+      recordingMode: 'announce_recording',
+      receptionFeatureState: 'released',
+    },
+  },
+};
 export const Saved: Story = { args: { message: { tone: 'success', text: '保存しました。' } } };

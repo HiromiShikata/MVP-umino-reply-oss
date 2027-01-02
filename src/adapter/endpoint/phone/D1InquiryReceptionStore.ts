@@ -14,6 +14,10 @@ export const createD1InquiryReceptionStore = (
     recordReceivedAudio: base.recordReceivedAudio,
     recordAiCost: base.recordAiCost,
     endCall: base.endCall,
+    isAiSpendLimitReached: base.isAiSpendLimitReached,
+    recordHandoff: base.recordHandoff,
+    recordContactPhone: base.recordContactPhone,
+    withdrawCallContent: base.withdrawCallContent,
     async saveReception(answers: ReceptionIntakeAnswers) {
       await deps.sql.run(
         `INSERT INTO inquiry_call_receptions (inquiry_call_id, tenant_id, purpose, company_name, person_name, callback_phone_number, captured_at)

@@ -50,6 +50,12 @@ class InMemoryReceptionStore implements InquiryReceptionStore {
   async recordAiCost(): Promise<void> {}
   async saveReception(_answers: ReceptionIntakeAnswers): Promise<void> {}
   async endCall(): Promise<void> {}
+  async isAiSpendLimitReached(): Promise<boolean> {
+    return false;
+  }
+  async recordHandoff(): Promise<void> {}
+  async recordContactPhone(): Promise<void> {}
+  async withdrawCallContent(): Promise<void> {}
 }
 
 const runOneCall = async (index: number) => {

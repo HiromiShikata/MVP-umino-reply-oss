@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { recordingConsentQuestion } from '../../../domain/policy/PhoneConsentQuestion';
 import type { ReceptionIntakeAnswers } from '../../../domain/policy/ReceptionIntake';
 import type { CallEndedNotifier } from '../../../domain/usecase/adapter-interface/CallEndedNotifier';
-import { greeting, type RealtimeConnection } from './InquiryCallSession';
+import { greeting, handoffSentence, type RealtimeConnection, withdrawalSentence } from './InquiryCallSession';
 import {
   announcementFor,
   callbackNumberQuestion,
@@ -11,6 +11,7 @@ import {
   type InquiryReceptionSessionDeps,
   type InquiryReceptionStore,
   intakeQuestions,
+  readbackWhichQuestion,
 } from './InquiryReceptionSession';
 
 const companyName = 'Sample Company';
@@ -46,6 +47,10 @@ class RealtimeFake implements RealtimeConnection {
 class StoreFake implements InquiryReceptionStore {
   readonly consents: Array<[string, boolean]> = [];
   readonly saved: ReceptionIntakeAnswers[] = [];
+  readonly handoffs: string[] = [];
+  readonly contactPhones: string[] = [];
+  withdrawn = 0;
+  limitReached = false;
   ended: string[] = [];
   async recordConsent(type: 'recording' | 'transcript', granted: boolean): Promise<void> {
     this.consents.push([type, granted]);
@@ -60,6 +65,18 @@ class StoreFake implements InquiryReceptionStore {
   async endCall(endedAt: string): Promise<void> {
     this.ended.push(endedAt);
   }
+  async isAiSpendLimitReached(): Promise<boolean> {
+    return this.limitReached;
+  }
+  async recordHandoff(reason: string): Promise<void> {
+    this.handoffs.push(reason);
+  }
+  async recordContactPhone(phone: string): Promise<void> {
+    this.contactPhones.push(phone);
+  }
+  async withdrawCallContent(): Promise<void> {
+    this.withdrawn += 1;
+  }
 }
 
 const settle = async () => {
@@ -67,7 +84,7 @@ const settle = async () => {
 };
 
 const createHarness = (
-  overrides: Partial<Pick<InquiryReceptionSessionDeps, 'recordingMode' | 'callerPhoneNumber'>>,
+  overrides: Partial<Pick<InquiryReceptionSessionDeps, 'recordingMode' | 'callerPhoneNumber' | 'clock'>>,
 ) => {
   const realtime = new RealtimeFake();
   const store = new StoreFake();
@@ -80,7 +97,7 @@ const createHarness = (
   const session = new InquiryReceptionSession({
     realtime,
     store,
-    clock: () => '2026-12-29T03:00:05.000Z',
+    clock: overrides.clock ?? (() => '2026-12-29T03:00:05.000Z'),
     companyName,
     greetingPrefix: greeting,
     callerPhoneNumber: 'callerPhoneNumber' in overrides ? (overrides.callerPhoneNumber ?? null) : callerPhoneNumber,
@@ -133,7 +150,12 @@ describe('InquiryReceptionSession', () => {
     expect(realtime.spokenTexts().at(-1)).toBe(`折り返しのお電話番号は、${callerPhoneNumber}でよろしいでしょうか。`);
     await say('はい');
     await finishSpeech();
-    expect(realtime.spokenTexts().at(-1)).toBe(`折り返し先は${callerPhoneNumber}です。${closingSentence}`);
+    expect(realtime.spokenTexts().at(-1)).toBe(
+      `ご用件は見積もりをお願いします、会社名は株式会社サンプル、お名前はサンプル太郎、折り返し先は${callerPhoneNumber}でよろしいでしょうか。`,
+    );
+    await say('はい');
+    await finishSpeech();
+    expect(realtime.spokenTexts().at(-1)).toBe(closingSentence);
     expect(store.saved.at(-1)).toEqual({
       purpose: '見積もりをお願いします',
       companyName: '株式会社サンプル',
@@ -165,7 +187,101 @@ describe('InquiryReceptionSession', () => {
     expect(realtime.spokenTexts().at(-1)).toBe('09012345678でよろしいでしょうか。');
     await say('はい');
     await finishSpeech();
+    expect(realtime.spokenTexts().at(-1)).toBe(
+      'ご用件は見積もり、会社名は会社名、お名前は担当者名、折り返し先は09012345678でよろしいでしょうか。',
+    );
+    await say('はい');
+    await finishSpeech();
     expect(store.saved.at(-1)?.callbackPhoneNumber).toBe('09012345678');
+  });
+
+  it('asks again only the item the caller says is wrong, then reads all four back again', async () => {
+    const { socket, say, finishSpeech, realtime, store } = createHarness({});
+    await socket({ event: 'start', start: { streamSid: 'MZ1' } });
+    await finishSpeech();
+    await say('見積もり');
+    await finishSpeech();
+    await say('株式会社A');
+    await finishSpeech();
+    await say('担当A');
+    await finishSpeech();
+    await say('はい');
+    await finishSpeech();
+    await say('いいえ、会社名が違います');
+    await finishSpeech();
+    expect(realtime.spokenTexts().at(-1)).toBe(intakeQuestions.companyName);
+    await say('株式会社B');
+    await finishSpeech();
+    expect(realtime.spokenTexts().at(-1)).toBe(
+      `ご用件は見積もり、会社名は株式会社B、お名前は担当A、折り返し先は${callerPhoneNumber}でよろしいでしょうか。`,
+    );
+    await say('はい');
+    await finishSpeech();
+    expect(realtime.spokenTexts().at(-1)).toBe(closingSentence);
+    expect(store.saved.at(-1)?.companyName).toBe('株式会社B');
+    expect(store.saved.at(-1)?.personName).toBe('担当A');
+  });
+
+  it('asks which item is wrong when the caller rejects the readback without naming one', async () => {
+    const { socket, say, finishSpeech, realtime } = createHarness({});
+    await socket({ event: 'start', start: { streamSid: 'MZ1' } });
+    await finishSpeech();
+    await say('見積もり');
+    await finishSpeech();
+    await say('株式会社A');
+    await finishSpeech();
+    await say('担当A');
+    await finishSpeech();
+    await say('はい');
+    await finishSpeech();
+    await say('違います');
+    await finishSpeech();
+    expect(realtime.spokenTexts().at(-1)).toBe(readbackWhichQuestion);
+    await say('お名前');
+    await finishSpeech();
+    expect(realtime.spokenTexts().at(-1)).toBe(intakeQuestions.personName);
+  });
+
+  it('ends the call with the closing sentence and keeps the partial data at ten minutes', async () => {
+    let now = Date.parse('2026-12-29T03:00:05.000Z');
+    const { socket, say, finishSpeech, realtime, store, session } = createHarness({
+      clock: () => new Date(now).toISOString(),
+    });
+    await socket({ event: 'start', start: { streamSid: 'MZ1' } });
+    await finishSpeech();
+    await say('見積もり');
+    await finishSpeech();
+    now += 10 * 60 * 1000;
+    await socket({ event: 'media', media: { payload: 'AAAA' } });
+    await finishSpeech();
+    expect(realtime.spokenTexts().at(-1)).toBe(closingSentence);
+    expect(store.saved.at(-1)?.purpose).toBe('見積もり');
+    expect(session.isFinished).toBe(false);
+  });
+
+  it('hands off with the spoken sentence when the monthly AI usage limit is reached, as the answer call does', async () => {
+    const { socket, say, finishSpeech, realtime, store } = createHarness({});
+    await socket({ event: 'start', start: { streamSid: 'MZ1' } });
+    await finishSpeech();
+    store.limitReached = true;
+    await say('見積もり');
+    await finishSpeech();
+    expect(store.handoffs).toEqual(['monthly_ai_usage_limit']);
+    expect(realtime.spokenTexts().at(-1)).toBe(handoffSentence);
+    await say('090-1234-5678');
+    await finishSpeech();
+    expect(store.contactPhones).toEqual(['09012345678']);
+    expect(realtime.spokenTexts().at(-1)).toBe(closingSentence);
+  });
+
+  it('stops the recording and transcript on the DTMF 9 withdrawal, as the answer call does', async () => {
+    const { socket, finishSpeech, realtime, store } = createHarness({});
+    await socket({ event: 'start', start: { streamSid: 'MZ1' } });
+    await finishSpeech();
+    await socket({ event: 'dtmf', dtmf: { digit: '9' } });
+    await finishSpeech();
+    expect(store.withdrawn).toBe(1);
+    expect(realtime.spokenTexts().at(-1)).toBe(withdrawalSentence);
   });
 
   it('asks an empty answer again at most twice, then ends the call and keeps the partial data', async () => {
