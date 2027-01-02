@@ -46,8 +46,8 @@ describe('caller company and industry handlers', () => {
 
     const unreleased = await createFixtureApp({ phoneReceptionState: 'unreleased' });
     const ownerCookie = await signIn(unreleased.app, SIGN_IN_EMAIL.owner);
-    expect((await unreleased.app.request(industriesPath, { headers: { cookie: ownerCookie } })).status).toBe(404);
-    expect((await unreleased.app.request(companiesPath, { headers: { cookie: ownerCookie } })).status).toBe(404);
+    expect((await unreleased.app.request(industriesPath, { headers: { cookie: ownerCookie } })).status).toBe(501);
+    expect((await unreleased.app.request(companiesPath, { headers: { cookie: ownerCookie } })).status).toBe(501);
   });
 
   it('records industry and company mutations in the audit log', async () => {
