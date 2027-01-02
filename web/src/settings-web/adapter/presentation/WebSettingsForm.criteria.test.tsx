@@ -105,7 +105,9 @@ describe('WebSettingsForm criteria (design 10-settings-web)', () => {
   it('does not show the fixed handoff sentence on the Web settings screen', () => {
     renderForm();
 
-    expect(visibleText()).not.toContain('担当者からご連絡します。メールアドレスか電話番号をお聞かせください。');
+    expect(visibleText()).not.toContain(
+      'こちらではお答えできないため、担当者からご連絡します。メールアドレスか電話番号をお聞かせください。',
+    );
   });
 
   it('shows the 保存 button and calls onSave once when it is pressed', () => {

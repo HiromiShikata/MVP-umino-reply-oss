@@ -14,4 +14,5 @@ export interface WidgetContact {
 
 export type WidgetHandoffState = 'idle' | 'sending' | 'sent' | 'failed';
 
-export const HANDOFF_SENTENCE = '担当者からご連絡します。メールアドレスか電話番号をお聞かせください。';
+export const HANDOFF_SENTENCE =
+  'こちらではお答えできないため、担当者からご連絡します。メールアドレスか電話番号をお聞かせください。';
