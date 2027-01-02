@@ -37,6 +37,7 @@ const yesPhrases = [
   'いいですよ',
   'どうぞ',
   'お願いします',
+  'お願いいたします',
   'よろしくお願いします',
   '大丈夫です',
   '構いません',
@@ -58,28 +59,23 @@ const clearNoReplies: ReadonlySet<string> = new Set([
   '困ります',
   'いいえ結構です',
 ]);
-const refusalCues = [
-  '嫌',
-  'しないで',
-  'しないでください',
-  '困',
-  'だめ',
-  'ない',
-  'ません',
-  'じゃ',
-  'でも',
-  '待',
-  '結構',
-  'いや',
-  'いいえ',
-  'いえ',
-  '不要',
-  'やめ',
-  '断',
-  '拒否',
-  '無理',
-  '遠慮',
+const consentObjects = ['録音も文字起こしも', '録音と文字起こし', '録音', '文字起こし'];
+const consentParticles = ['は', 'も', 'まで', 'を', 'で', 'して'];
+const affirmativeEndings = [
+  '大丈夫です',
+  '大丈夫',
+  'いいです',
+  'いいですよ',
+  'お願いします',
+  'お願いいたします',
+  'よろしくお願いします',
+  '構いません',
+  'どうぞ',
+  'もちろんです',
 ];
+const yesWithConsentObjectPattern = new RegExp(
+  `^(?:${yesWords.join('|')})(?:${consentObjects.join('|')})(?:${consentParticles.join('|')})*(?:${affirmativeEndings.join('|')})$`,
+);
 
 export const parseYesNo = (text: string): boolean | null => {
   const normalized = text.replace(ignoredInReply, '');
@@ -91,13 +87,7 @@ export const parseYesNo = (text: string): boolean | null => {
     )
   )
     return false;
-  const yesPrefix = [...yesWords, 'お願いします', '大丈夫です', 'いいです'].find((word) => normalized.startsWith(word));
-  if (
-    yesPrefix !== undefined &&
-    !normalized.startsWith('ええと') &&
-    !refusalCues.some((cue) => normalized.slice(yesPrefix.length).includes(cue))
-  )
-    return true;
+  if (yesWithConsentObjectPattern.test(normalized)) return true;
   return null;
 };
 

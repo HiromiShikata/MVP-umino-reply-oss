@@ -56,6 +56,11 @@ const clearYesReplies = [
   'はい、大丈夫です。',
   'はい　お願いします',
   'はい、よろしくお願いします。',
+  'はい、録音して大丈夫です',
+  'はい、録音も文字起こしも大丈夫です',
+  'はい、録音と文字起こしはお願いします',
+  'はい、文字起こしはいいです',
+  'ええ、録音を大丈夫です',
 ];
 const unclearConsentReplies = [
   'いいえ、構いません',
@@ -66,6 +71,18 @@ const unclearConsentReplies = [
   'はい、録音は嫌です',
   'はい、やめてください',
   'はい、録音は遠慮します',
+  'はい、録音はダメ',
+  'はい、ダメです',
+  'はい、録音はダメです',
+  'はい、録音はちょっと',
+  'はい、録音はなしでお願いします',
+  'はい、録音は控えてください',
+  'はい、文字だけで',
+  'はい、録音はしないでお願いします',
+  'はい、録音はしないで大丈夫です',
+  'はい、録音は文字起こし以外で大丈夫です',
+  'はい、録音は無しで大丈夫です',
+  'お願いします、録音は嫌です',
 ];
 const clearNoConsentReplies = ['いいえ', 'いえ', 'いや', 'だめ', '結構です', '困ります', 'いいえ、結構です'];
 
@@ -448,13 +465,10 @@ describe('InquiryCallSession', () => {
       instructions: [`${greeting}${firstQuestion}`, askForQuestion],
     },
     {
-      name: 'records both consents for はい、分かりました',
+      name: 'repeats the first question for はい、分かりました, which is not a clear yes to recording',
       answer: 'はい、分かりました',
-      consents: [
-        ['recording', true],
-        ['transcript', true],
-      ],
-      instructions: [`${greeting}${firstQuestion}`, askForQuestion],
+      consents: [],
+      instructions: [`${greeting}${firstQuestion}`, firstQuestion],
     },
     {
       name: 'repeats the first question for はい、録音は嫌です',
@@ -465,6 +479,30 @@ describe('InquiryCallSession', () => {
     {
       name: 'repeats the first question for はい、でも録音はしないでください',
       answer: 'はい、でも録音はしないでください',
+      consents: [],
+      instructions: [`${greeting}${firstQuestion}`, firstQuestion],
+    },
+    {
+      name: 'repeats the first question for はい、録音は控えてください',
+      answer: 'はい、録音は控えてください',
+      consents: [],
+      instructions: [`${greeting}${firstQuestion}`, firstQuestion],
+    },
+    {
+      name: 'repeats the first question for はい、文字だけで',
+      answer: 'はい、文字だけで',
+      consents: [],
+      instructions: [`${greeting}${firstQuestion}`, firstQuestion],
+    },
+    {
+      name: 'repeats the first question for はい、録音はなしでお願いします',
+      answer: 'はい、録音はなしでお願いします',
+      consents: [],
+      instructions: [`${greeting}${firstQuestion}`, firstQuestion],
+    },
+    {
+      name: 'repeats the first question for はい、録音はダメです',
+      answer: 'はい、録音はダメです',
       consents: [],
       instructions: [`${greeting}${firstQuestion}`, firstQuestion],
     },
