@@ -8,10 +8,10 @@ import { phoneNumberVacancyMail } from './PhoneNumberVacancyMail';
 
 const root = new URL('../../../', import.meta.url).pathname;
 
-const createDatabaseThroughMigration0024 = (): DatabaseSync => {
+const createDatabaseThroughMigration0025 = (): DatabaseSync => {
   const database = new DatabaseSync(':memory:');
   const migrationNames = readdirSync(`${root}migrations/`)
-    .filter((name) => name.endsWith('.sql') && name.slice(0, 4) <= '0024')
+    .filter((name) => name.endsWith('.sql') && name.slice(0, 4) <= '0025')
     .sort();
   for (const name of migrationNames) {
     database.exec(readFileSync(`${root}migrations/${name}`, 'utf8'));
@@ -27,7 +27,7 @@ const runtime: RuntimePort = {
 };
 
 const createNotifier = (to: string | undefined): { db: DatabaseSync; sql: SqlClient; notifier: ReturnType<typeof phoneNumberVacancyMail> } => {
-  const db = createDatabaseThroughMigration0024();
+  const db = createDatabaseThroughMigration0025();
   const sql = nodeSqliteClient(db);
   return { db, sql, notifier: phoneNumberVacancyMail({ to, sql, runtime }) };
 };
