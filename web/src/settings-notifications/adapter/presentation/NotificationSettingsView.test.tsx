@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { NotificationSettingsView } from './NotificationSettingsView';
 
@@ -47,6 +48,7 @@ describe('NotificationSettingsView', () => {
         onTest={vi.fn()}
         onStateChange={vi.fn()}
         errorMessage={null}
+        testResult={null}
       />,
     );
     expect(screen.getByLabelText('種類')).toBeTruthy();
@@ -72,6 +74,7 @@ describe('NotificationSettingsView', () => {
         onTest={vi.fn()}
         onStateChange={vi.fn()}
         errorMessage={null}
+        testResult={null}
       />,
     );
     fireEvent.change(screen.getByLabelText('種類'), { target: { value: 'slack' } });
@@ -99,6 +102,7 @@ describe('NotificationSettingsView', () => {
         onTest={onTest}
         onStateChange={onStateChange}
         errorMessage="登録できません"
+        testResult={null}
       />,
     );
     expect(screen.getByRole('alert')).toHaveTextContent('暗号鍵');
@@ -108,5 +112,151 @@ describe('NotificationSettingsView', () => {
     fireEvent.click(within(emailRow).getByRole('button', { name: '停止' }));
     expect(onTest).toHaveBeenCalledWith('destination-1');
     expect(onStateChange).toHaveBeenCalledWith('destination-1', 'stopped');
+  });
+
+  it('shows the test result only on the matching destination row', () => {
+    const { rerender } = render(
+      <NotificationSettingsView
+        destinations={destinations}
+        deliveries={[]}
+        webhookRegistrationAvailable
+        onCreate={vi.fn()}
+        onTest={vi.fn()}
+        onStateChange={vi.fn()}
+        errorMessage={null}
+        testResult={{ destinationId: 'destination-1', delivered: false, failure: 'mail_error' }}
+      />,
+    );
+
+    const emailRow = screen.getByText('営業メール').closest('li') as HTMLElement;
+    const slackRow = screen.getByText('営業Slack').closest('li') as HTMLElement;
+    expect(emailRow).toHaveTextContent('試し送りに失敗しました');
+    expect(emailRow).toHaveTextContent('mail_error');
+    expect(slackRow).not.toHaveTextContent('試し送りに成功しました');
+    expect(slackRow).not.toHaveTextContent('試し送りに失敗しました');
+
+    rerender(
+      <NotificationSettingsView
+        destinations={destinations}
+        deliveries={[]}
+        webhookRegistrationAvailable
+        onCreate={vi.fn()}
+        onTest={vi.fn()}
+        onStateChange={vi.fn()}
+        errorMessage={null}
+        testResult={{ destinationId: 'destination-2', delivered: true, failure: null }}
+      />,
+    );
+
+    const successfulSlackRow = screen.getByText('営業Slack').closest('li') as HTMLElement;
+    const unchangedEmailRow = screen.getByText('営業メール').closest('li') as HTMLElement;
+    expect(successfulSlackRow).toHaveTextContent('試し送りに成功しました');
+    expect(unchangedEmailRow).not.toHaveTextContent('試し送りに成功しました');
+    expect(unchangedEmailRow).not.toHaveTextContent('試し送りに失敗しました');
+  });
+
+  it('shows delivery time in Tokyo, links to the call and renders every delivery state', () => {
+    render(
+      <MemoryRouter>
+        <NotificationSettingsView
+          destinations={destinations}
+          deliveries={[
+            {
+              id: 'delivery-pending',
+              callId: 'call-pending',
+              destinationId: 'destination-1',
+              destinationName: '営業メール',
+              destinationKind: 'email',
+              state: 'pending',
+              attemptCount: 0,
+              failure: null,
+              callStartedAt: '2026-12-28T00:05:00.000Z',
+              updatedAt: '2026-12-28T00:05:00.000Z',
+            },
+            {
+              id: 'delivery-delivered',
+              callId: 'call-delivered',
+              destinationId: 'destination-1',
+              destinationName: '営業メール',
+              destinationKind: 'email',
+              state: 'delivered',
+              attemptCount: 1,
+              failure: null,
+              callStartedAt: '2026-12-28T01:06:00.000Z',
+              updatedAt: '2026-12-28T01:06:00.000Z',
+            },
+            {
+              id: 'delivery-failed',
+              callId: 'call-failed',
+              destinationId: 'destination-1',
+              destinationName: '営業メール',
+              destinationKind: 'email',
+              state: 'failed',
+              attemptCount: 2,
+              failure: 'mail_error',
+              callStartedAt: '2026-12-28T02:07:00.000Z',
+              updatedAt: '2026-12-28T02:07:00.000Z',
+            },
+          ]}
+          webhookRegistrationAvailable
+          onCreate={vi.fn()}
+          onTest={vi.fn()}
+          onStateChange={vi.fn()}
+          errorMessage={null}
+          testResult={null}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('link', { name: /2026-12-28 09:05/ })).toHaveAttribute('href', '/calls/call-pending');
+    expect(screen.getByRole('link', { name: /2026-12-28 10:06/ })).toHaveAttribute('href', '/calls/call-delivered');
+    expect(screen.getByRole('link', { name: /2026-12-28 11:07/ })).toHaveAttribute('href', '/calls/call-failed');
+    expect(screen.getByText('送信待ち')).toBeTruthy();
+    expect(screen.getByText('送信済み')).toBeTruthy();
+    expect(screen.getByText('失敗')).toBeTruthy();
+  });
+
+  it('shows stopped state and the kind label for every destination', () => {
+    render(
+      <NotificationSettingsView
+        destinations={[
+          ...destinations,
+          {
+            id: 'destination-3',
+            kind: 'teams' as const,
+            name: '営業Teams',
+            emailAddress: null,
+            webhookUrlTail: 'ams',
+            state: 'active' as const,
+            createdAt: '2026-12-28T00:00:00.000Z',
+          },
+          {
+            id: 'destination-4',
+            kind: 'google_chat' as const,
+            name: '営業Chat',
+            emailAddress: null,
+            webhookUrlTail: 'hat',
+            state: 'active' as const,
+            createdAt: '2026-12-28T00:00:00.000Z',
+          },
+        ]}
+        deliveries={[]}
+        webhookRegistrationAvailable
+        onCreate={vi.fn()}
+        onTest={vi.fn()}
+        onStateChange={vi.fn()}
+        errorMessage={null}
+        testResult={null}
+      />,
+    );
+
+    expect(within(screen.getByText('営業メール').closest('li') as HTMLElement).getByText('メール')).toBeTruthy();
+    expect(within(screen.getByText('営業Slack').closest('li') as HTMLElement).getByText('Slack')).toBeTruthy();
+    expect(
+      within(screen.getByText('営業Teams').closest('li') as HTMLElement).getByText('Microsoft Teams'),
+    ).toBeTruthy();
+    expect(within(screen.getByText('営業Chat').closest('li') as HTMLElement).getByText('Google Chat')).toBeTruthy();
+    const stoppedRow = screen.getByText('営業Slack').closest('li') as HTMLElement;
+    expect(stoppedRow).toHaveTextContent('停止中');
   });
 });
