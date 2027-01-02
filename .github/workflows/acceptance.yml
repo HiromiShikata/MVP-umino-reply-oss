@@ -107,12 +107,8 @@ jobs:
           fi
           exit "$status"
       - name: Fail when a pre-publication item is not judged
-        if: matrix.name == 'speed-product-owned'
-        run: |
-          if grep -E '^ITEM speed-product-owned: NOT RUN' "$RUNNER_TEMP/acceptance-run.log"; then
-            echo "::error::the pre-publication item speed-product-owned is NOT RUN in this run; NOT RUN is not a pass"
-            exit 1
-          fi
+        if: matrix.name != 'released-limitations'
+        run: node acceptance/not-run-gate.mjs "$RUNNER_TEMP/acceptance-run.log"
       - name: Add acceptance summary
         if: always()
         run: |
