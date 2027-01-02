@@ -31,6 +31,13 @@ const ACTION_LABELS: Readonly<Record<string, string>> = {
   'tenant.suspend': 'テナントを停止',
   'tenant.resume': 'テナントを再開',
   'tenant.ownerInvitation.resend': 'Owner の招待を送り直し',
+  'knowledge.audience.change': '回答情報の対象を変更',
+  'callerCompany.create': '会社を追加',
+  'callerCompany.update': '会社を変更',
+  'callerCompany.delete': '会社を削除',
+  'industry.create': '業種を追加',
+  'industry.update': '業種を変更',
+  'industry.delete': '業種を削除',
 };
 
 export const AUDIT_ACTIONS = Object.keys(ACTION_LABELS);
@@ -49,6 +56,9 @@ const TARGET_LABELS: Readonly<Record<string, string>> = {
   invitation: '招待',
   phone_line: '電話の設定',
   web_widget: 'Web の設定',
+  caller_company: '会社',
+  industry: '業種',
+  knowledge_document: '回答情報',
 };
 
 export const auditActionLabel = (action: string): string => ACTION_LABELS[action] ?? action;

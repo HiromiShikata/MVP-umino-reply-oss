@@ -1,3 +1,4 @@
+import type { AnswerAudience } from '../../domain/entity/caller-company/CallerAnswerScope';
 import type { Permission } from '../../domain/entity/permission/Permission';
 import type { PhoneReceptionMode, PhoneRecordingMode } from '../../domain/entity/phone-line/PhoneLineModes';
 import type { InquiryServiceState } from '../../domain/entity/service-release/InquiryServiceState';
@@ -289,6 +290,7 @@ export interface KnowledgeDocumentSummary {
   readonly status: 'draft' | 'published';
   readonly organizationId: string | null;
   readonly updatedAt: string;
+  readonly answerAudience?: AnswerAudience;
 }
 export interface KnowledgeDocumentListResponse {
   readonly knowledgeDocuments: readonly KnowledgeDocumentSummary[];
@@ -298,6 +300,30 @@ export interface KnowledgeDocumentWriteRequest {
   readonly body: string;
   readonly organizationId: string | null;
   readonly sourceUrl: string | null;
+  readonly answerAudience?: AnswerAudience;
+}
+
+export interface IndustrySummary {
+  readonly id: string;
+  readonly name: string;
+}
+export interface IndustryListResponse {
+  readonly industries: readonly IndustrySummary[];
+}
+export interface CallerCompanySummary {
+  readonly id: string;
+  readonly name: string;
+  readonly industryId: string | null;
+  readonly phoneNumbers: readonly string[];
+  readonly updatedAt: string;
+}
+export interface CallerCompanyListResponse {
+  readonly callerCompanies: readonly CallerCompanySummary[];
+}
+export interface CallerCompanyWriteRequest {
+  readonly name: string;
+  readonly industryId: string | null;
+  readonly phoneNumbers: readonly string[];
 }
 
 export interface TenantSettingsDto {

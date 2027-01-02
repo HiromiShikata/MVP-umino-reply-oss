@@ -127,6 +127,35 @@ describe('audit log handlers', () => {
     for (const row of rows) expect(body.auditLogs.find((log) => log.id === row.id)?.targetName).toBe(row.expectedName);
   });
 
+  it('returns names for caller companies and industries after deletion', async () => {
+    const { app, db } = await createFixtureApp({ phoneReceptionState: 'released' });
+    const createdAt = '2026-12-28T00:00:00.000Z';
+    db.exec(`
+      INSERT INTO industries (id, tenant_id, name) VALUES ('audit-industry', '${TENANT_SAMPLE_KOBO}', '架空小売');
+      INSERT INTO caller_companies (id, tenant_id, name, industry_id, updated_at) VALUES ('audit-company', '${TENANT_SAMPLE_KOBO}', '架空会社', 'audit-industry', '${createdAt}');
+      INSERT INTO audit_logs (id, tenant_id, actor_user_id, action, target_type, target_id, result, occurred_at) VALUES
+        ('audit-industry-log', '${TENANT_SAMPLE_KOBO}', '${USER_OWNER}', 'industry.delete', 'industry', 'audit-industry', 'success', '${createdAt}'),
+        ('audit-company-log', '${TENANT_SAMPLE_KOBO}', '${USER_OWNER}', 'callerCompany.delete', 'caller_company', 'audit-company', 'success', '${createdAt}');
+    `);
+    db.exec(
+      "DELETE FROM caller_companies WHERE id = 'audit-company'; DELETE FROM industries WHERE id = 'audit-industry';",
+    );
+    const cookie = await signIn(app, SIGN_IN_EMAIL.owner);
+    const response = await app.request(`/api/v1/tenants/${TENANT_SAMPLE_KOBO}/audit-logs?limit=100`, {
+      headers: { cookie },
+    });
+    const body = (await response.json()) as {
+      auditLogs: Array<{ id: string; targetType: string; targetName: string | null }>;
+    };
+    expect(response.status).toBe(200);
+    expect(body.auditLogs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'audit-industry-log', targetType: 'industry', targetName: '架空小売' }),
+        expect.objectContaining({ id: 'audit-company-log', targetType: 'caller_company', targetName: '架空会社' }),
+      ]),
+    );
+  });
+
   it('uses inclusive Japan calendar-day bounds for audit logs', async () => {
     const { app, db } = await createFixtureApp();
     const cookie = await signIn(app, SIGN_IN_EMAIL.owner);

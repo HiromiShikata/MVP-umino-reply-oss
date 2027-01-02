@@ -10,6 +10,9 @@ import { knowledgeDocumentList } from '../../../domain/usecase/knowledge-documen
 import { knowledgeDocumentRead } from '../../../domain/usecase/knowledge-document/KnowledgeDocumentRead';
 import { knowledgeDocumentStatusChange } from '../../../domain/usecase/knowledge-document/KnowledgeDocumentStatusChange';
 import { knowledgeDocumentUpdate } from '../../../domain/usecase/knowledge-document/KnowledgeDocumentUpdate';
+import { d1AuditLogRepository } from '../../repository/d1/D1AuditLogRepository';
+import { d1CallerCompanyRepository } from '../../repository/d1/D1CallerCompanyRepository';
+import { d1IndustryRepository } from '../../repository/d1/D1IndustryRepository';
 import { d1KnowledgeDocumentRepository } from '../../repository/d1/D1KnowledgeDocumentRepository';
 import { d1OrganizationRepository } from '../../repository/d1/D1OrganizationRepository';
 import { d1UserViewableOrganizationRepository } from '../../repository/d1/D1UserViewableOrganizationRepository';
@@ -24,15 +27,23 @@ const toSummary = (document: KnowledgeDocument): KnowledgeDocumentSummary => ({
   status: document.status,
   organizationId: document.organizationId,
   updatedAt: document.updatedAt,
+  answerAudience: document.answerAudience ?? { kind: 'everyone' },
 });
 
-export const knowledgeDocumentHandlers = ({ sql, runtime }: HandlerDependencies): HandlerMap => {
+export const knowledgeDocumentHandlers = ({ sql, runtime, phoneReceptionState }: HandlerDependencies): HandlerMap => {
   const knowledgeDocumentRepository = d1KnowledgeDocumentRepository(sql);
   const scopeDeps = {
     organizationRepository: d1OrganizationRepository(sql),
     userViewableOrganizationRepository: d1UserViewableOrganizationRepository(sql),
   };
-  const deps = { ...scopeDeps, knowledgeDocumentRepository, runtime };
+  const deps = {
+    ...scopeDeps,
+    knowledgeDocumentRepository,
+    runtime,
+    callerCompanyRepository: d1CallerCompanyRepository(sql),
+    industryRepository: d1IndustryRepository(sql),
+    auditLogRepository: d1AuditLogRepository(sql),
+  };
 
   return {
     'knowledge.list': async (c) => {
@@ -57,7 +68,15 @@ export const knowledgeDocumentHandlers = ({ sql, runtime }: HandlerDependencies)
         return body.response;
       }
       const input: KnowledgeDocumentWriteRequest = body.value;
-      const result = await knowledgeDocumentCreate(deps)(session.actor, c.req.param('tenantId') ?? '', input);
+      const result = await knowledgeDocumentCreate(deps)(
+        session.actor,
+        c.req.param('tenantId') ?? '',
+        {
+          ...input,
+          answerAudience: phoneReceptionState === 'released' ? input.answerAudience : undefined,
+        },
+        session.user.id,
+      );
       if (!result.ok) {
         return respondUseCaseError(c, result.error);
       }
@@ -92,7 +111,8 @@ export const knowledgeDocumentHandlers = ({ sql, runtime }: HandlerDependencies)
         session.actor,
         c.req.param('tenantId') ?? '',
         c.req.param('knowledgeDocumentId') ?? '',
-        input,
+        { ...input, answerAudience: phoneReceptionState === 'released' ? input.answerAudience : undefined },
+        session.user.id,
       );
       if (!result.ok) {
         return respondUseCaseError(c, result.error);

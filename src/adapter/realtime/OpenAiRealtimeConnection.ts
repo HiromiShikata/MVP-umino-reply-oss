@@ -7,6 +7,7 @@ export const openAiRealtimeUrl = (input: { readonly baseUrl: string; readonly mo
 
 export interface RealtimeSessionUpdateInput {
   readonly instructions: string;
+  readonly claimedIndustries?: readonly string[];
 }
 
 export const buildRealtimeSessionUpdate = (input: RealtimeSessionUpdateInput): string =>
@@ -39,6 +40,20 @@ export const buildRealtimeSessionUpdate = (input: RealtimeSessionUpdateInput): s
             required: ['isQuestion', 'knowledgeDocumentId'],
           },
         },
+        ...(input.claimedIndustries && input.claimedIndustries.length > 0
+          ? [
+              {
+                type: 'function',
+                name: 'declare_industry',
+                description: 'Declare the caller industry when asked.',
+                parameters: {
+                  type: 'object',
+                  properties: { industryName: { type: 'string', enum: input.claimedIndustries } },
+                  required: ['industryName'],
+                },
+              },
+            ]
+          : []),
       ],
     },
   });

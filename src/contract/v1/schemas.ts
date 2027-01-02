@@ -96,6 +96,24 @@ export const knowledgeDocumentWriteSchema = z.object({
   body: z.string().trim().min(1).max(20000),
   organizationId: z.string().min(1).max(100).nullable(),
   sourceUrl: HTTP_URL.max(2000).nullable(),
+  answerAudience: z
+    .discriminatedUnion('kind', [
+      z.object({ kind: z.literal('everyone') }),
+      z.object({ kind: z.literal('caller_companies'), callerCompanyIds: z.array(z.string()) }),
+      z.object({
+        kind: z.literal('industries'),
+        industryIds: z.array(z.string()),
+        answersToClaimedIndustry: z.boolean(),
+      }),
+    ])
+    .optional(),
+});
+
+export const industryWriteSchema = z.object({ name: z.string().trim().min(1).max(100) });
+export const callerCompanyWriteSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  industryId: z.string().min(1).nullable(),
+  phoneNumbers: z.array(z.string().trim().min(1).max(30)).min(1).max(20),
 });
 
 export const tenantSettingsUpdateSchema = z.object({

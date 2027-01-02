@@ -5,6 +5,7 @@ import { mailInquiryHandoffNotifier } from '../../mail/MailInquiryHandoffNotifie
 import { d1InquiryNoticeRecipientRepository } from '../../repository/d1/D1InquiryNoticeRecipientRepository';
 import { accountHandlers } from './accountHandlers';
 import { auditLogHandlers } from './auditLogHandlers';
+import { callerCompanyIndustryHandlers } from './callerCompanyIndustryHandlers';
 import { callHandlers } from './callHandlers';
 import { directoryImportHandlers } from './directoryImportHandlers';
 import { googleSessionHandlers } from './googleSessionHandlers';
@@ -24,6 +25,7 @@ import { visitorHandlers } from './visitorHandlers';
 const HANDLER_FACTORIES: readonly ((dependencies: HandlerDependencies) => HandlerMap)[] = [
   accountHandlers,
   callHandlers,
+  callerCompanyIndustryHandlers,
   auditLogHandlers,
   directoryImportHandlers,
   googleSessionHandlers,

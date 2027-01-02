@@ -1097,4 +1097,22 @@ describe('consent question ask limit', () => {
       })),
     );
   });
+
+  it('accepts grounding only for documents selected for the registered caller number', async () => {
+    const { session, realtime, twilio } = createSession({ documents: ['doc-everyone', 'doc-company-a'] });
+    await startCall(session, realtime, twilio);
+    await replyToEach(realtime, ['はい', 'はい']);
+    realtime.emit({
+      type: 'response.function_call_arguments.done',
+      name: 'answer_grounding',
+      call_id: 'company-call',
+      arguments: JSON.stringify({ knowledgeDocumentId: 'doc-company-a', isQuestion: true }),
+    });
+    await settle();
+    const accepted = realtime.sent.find(
+      (event) =>
+        event.type === 'conversation.item.create' && (event.item as { call_id?: string }).call_id === 'company-call',
+    );
+    expect(accepted).toMatchObject({ item: { output: JSON.stringify({ accepted: true }) } });
+  });
 });

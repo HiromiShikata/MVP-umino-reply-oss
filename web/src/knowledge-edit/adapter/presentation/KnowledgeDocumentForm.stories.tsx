@@ -10,7 +10,7 @@ const meta = {
   title: 'knowledge-edit/KnowledgeDocumentForm',
   component: KnowledgeDocumentForm,
   args: {
-    draft: { title: '', body: '', sourceUrl: '', organizationId: null },
+    draft: { title: '', body: '', sourceUrl: '', organizationId: null, answerAudience: { kind: 'everyone' } },
     onDraftChange: () => undefined,
     organizations,
     isNew: true,
@@ -34,6 +34,7 @@ export const EditingPublished: Story = {
       body: '平日の9時から18時まで受け付けます。',
       sourceUrl: 'https://example.test/hours',
       organizationId: 'org-sales',
+      answerAudience: { kind: 'everyone' },
     },
     message: { tone: 'success', text: '保存しました。' },
   },

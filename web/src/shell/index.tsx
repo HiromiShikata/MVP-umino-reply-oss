@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
+import { Building2 } from '../shared/presentation/LucideIcons';
 import { ScreenState } from '../shared/presentation/ScreenState';
 import { TenantScreenForbidden } from '../shared/presentation/TenantScreenForbidden';
 import { BottomNavigation } from './adapter/presentation/BottomNavigation';
@@ -13,9 +14,11 @@ import { BOTTOM_NAVIGATION_PATHS, isTenantScreenPath, NAVIGATION_ITEMS } from '.
 export const AppShell = ({
   tenantAdministrationEnabled = true,
   restrictSuperAdminTenantScreens = true,
+  phoneReceptionReleased = false,
 }: {
   readonly tenantAdministrationEnabled?: boolean;
   readonly restrictSuperAdminTenantScreens?: boolean;
+  readonly phoneReceptionReleased?: boolean;
 }) => {
   const session = useCurrentSession();
   const navigate = useNavigate();
@@ -32,7 +35,14 @@ export const AppShell = ({
     navigate('/login', { replace: true });
   };
   const isOperator = restrictSuperAdminTenantScreens && session.user.roleKind === 'superAdmin';
-  const allowedItems = NAVIGATION_ITEMS.filter((item) =>
+  const navigationItems = phoneReceptionReleased
+    ? [
+        ...NAVIGATION_ITEMS.slice(0, 3),
+        { path: '/caller-companies', label: '会社と業種', icon: Building2, permission: 'KnowledgeManagement' as const },
+        ...NAVIGATION_ITEMS.slice(3),
+      ]
+    : NAVIGATION_ITEMS;
+  const allowedItems = navigationItems.filter((item) =>
     item.path === '/admin/tenants'
       ? tenantAdministrationEnabled && session.user.roleKind === 'superAdmin'
       : item.permission !== undefined && session.user.permissions.includes(item.permission),

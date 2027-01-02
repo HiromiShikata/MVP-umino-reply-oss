@@ -138,6 +138,34 @@ const streamedText = (events: InquiryAnswerEvent[]) =>
 const usageEvent = { kind: 'completed', usage: { inputTokens: 1200, outputTokens: 100 } } as const;
 
 describe('inquiryAnswerGenerate', () => {
+  it('does not pass caller company or industry documents to the web answer engine', async () => {
+    const store = memory();
+    const everyone = DOCS[0];
+    const baseDocument = DOCS[1];
+    if (everyone === undefined || baseDocument === undefined) throw new Error('test documents are incomplete');
+    const limitedCompany = {
+      ...baseDocument,
+      id: 'limited-company',
+      answerAudience: { kind: 'caller_companies' as const, callerCompanyIds: ['fictional-company'] },
+    };
+    const limitedIndustry = {
+      ...baseDocument,
+      id: 'limited-industry',
+      answerAudience: {
+        kind: 'industries' as const,
+        industryIds: ['fictional-industry'],
+        answersToClaimedIndustry: true,
+      },
+    };
+    store.knowledgeDocumentRepository.listPublished = async () => [everyone, limitedCompany, limitedIndustry];
+    const { engine, requests } = scriptedEngine([
+      { kind: 'verdict', verdict: { answered: false, handoff: true, knowledgeDocumentIds: [] } },
+      usageEvent,
+    ]);
+    await run(store, engine);
+    expect(requests[0]?.documents.map((document) => document.id)).toEqual([everyone.id]);
+  });
+
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });

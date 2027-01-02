@@ -1,5 +1,6 @@
 import { Globe } from '@/shared/presentation/LucideIcons';
-import type { OrganizationSummary } from '../../../../../src/contract/v1/dto';
+import type { CallerCompanySummary, IndustrySummary, OrganizationSummary } from '../../../../../src/contract/v1/dto';
+import type { AnswerAudience } from '../../../../../src/domain/entity/caller-company/CallerAnswerScope';
 import { Alert, AlertDescription } from '../../../components/ui/Alert';
 import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
@@ -7,6 +8,11 @@ import { Input } from '../../../components/ui/Input';
 import { Label } from '../../../components/ui/Label';
 import { Switch } from '../../../components/ui/Switch';
 import type { KnowledgeDocumentDraft } from '../../domain/KnowledgeDocumentDraft';
+
+const callerAudience = (audience: AnswerAudience): Extract<AnswerAudience, { kind: 'caller_companies' }> =>
+  audience.kind === 'caller_companies' ? audience : { kind: 'caller_companies', callerCompanyIds: [] };
+const industryAudience = (audience: AnswerAudience): Extract<AnswerAudience, { kind: 'industries' }> =>
+  audience.kind === 'industries' ? audience : { kind: 'industries', industryIds: [], answersToClaimedIndustry: false };
 
 const FIELD_LABEL_CLASS = 'flex flex-col gap-2 text-[15px] font-bold text-text';
 
@@ -23,6 +29,9 @@ export const KnowledgeDocumentForm = ({
   message,
   onSave,
   onPublishedChange,
+  companies = [],
+  industries = [],
+  phoneReceptionReleased = false,
 }: {
   readonly draft: KnowledgeDocumentDraft;
   readonly onDraftChange: (draft: KnowledgeDocumentDraft) => void;
@@ -33,6 +42,9 @@ export const KnowledgeDocumentForm = ({
   readonly message: { readonly tone: 'error' | 'success'; readonly text: string } | null;
   readonly onSave: () => void;
   readonly onPublishedChange: (published: boolean) => void;
+  readonly companies?: readonly CallerCompanySummary[];
+  readonly industries?: readonly IndustrySummary[];
+  readonly phoneReceptionReleased?: boolean;
 }) => (
   <form
     className="flex max-w-[1040px] flex-col gap-5"
@@ -62,6 +74,109 @@ export const KnowledgeDocumentForm = ({
             onChange={(event) => onDraftChange({ ...draft, title: event.target.value })}
           />
         </Label>
+        {phoneReceptionReleased ? (
+          <fieldset className="flex flex-col gap-3">
+            <legend className={FIELD_LABEL_CLASS}>答える相手</legend>
+            <label className="flex items-center gap-2 text-sm font-normal">
+              <input
+                type="radio"
+                name="answerAudience"
+                checked={draft.answerAudience.kind === 'everyone'}
+                onChange={() => onDraftChange({ ...draft, answerAudience: { kind: 'everyone' } })}
+              />
+              全員
+            </label>
+            <label className="flex items-center gap-2 text-sm font-normal">
+              <input
+                type="radio"
+                name="answerAudience"
+                checked={draft.answerAudience.kind === 'caller_companies'}
+                onChange={() =>
+                  onDraftChange({ ...draft, answerAudience: { kind: 'caller_companies', callerCompanyIds: [] } })
+                }
+              />
+              会社を選ぶ
+            </label>
+            {draft.answerAudience.kind === 'caller_companies'
+              ? companies.map((company) => (
+                  <label key={company.id} className="ml-6 flex items-center gap-2 text-sm font-normal">
+                    <input
+                      type="checkbox"
+                      checked={callerAudience(draft.answerAudience).callerCompanyIds.includes(company.id)}
+                      onChange={(event) =>
+                        onDraftChange({
+                          ...draft,
+                          answerAudience: {
+                            kind: 'caller_companies',
+                            callerCompanyIds: event.target.checked
+                              ? [...callerAudience(draft.answerAudience).callerCompanyIds, company.id]
+                              : callerAudience(draft.answerAudience).callerCompanyIds.filter((id) => id !== company.id),
+                          },
+                        })
+                      }
+                    />
+                    {company.name}
+                  </label>
+                ))
+              : null}
+            <label className="flex items-center gap-2 text-sm font-normal">
+              <input
+                type="radio"
+                name="answerAudience"
+                checked={draft.answerAudience.kind === 'industries'}
+                onChange={() =>
+                  onDraftChange({
+                    ...draft,
+                    answerAudience: { kind: 'industries', industryIds: [], answersToClaimedIndustry: false },
+                  })
+                }
+              />
+              業種を選ぶ
+            </label>
+            {draft.answerAudience.kind === 'industries' ? (
+              <>
+                {industries.map((industry) => (
+                  <label key={industry.id} className="ml-6 flex items-center gap-2 text-sm font-normal">
+                    <input
+                      type="checkbox"
+                      checked={industryAudience(draft.answerAudience).industryIds.includes(industry.id)}
+                      onChange={(event) =>
+                        onDraftChange({
+                          ...draft,
+                          answerAudience: {
+                            kind: 'industries',
+                            industryIds: event.target.checked
+                              ? [...industryAudience(draft.answerAudience).industryIds, industry.id]
+                              : industryAudience(draft.answerAudience).industryIds.filter((id) => id !== industry.id),
+                            answersToClaimedIndustry: industryAudience(draft.answerAudience).answersToClaimedIndustry,
+                          },
+                        })
+                      }
+                    />
+                    {industry.name}
+                  </label>
+                ))}
+                <label className="ml-6 flex items-center gap-2 text-sm font-normal">
+                  <input
+                    type="checkbox"
+                    checked={industryAudience(draft.answerAudience).answersToClaimedIndustry}
+                    onChange={(event) =>
+                      onDraftChange({
+                        ...draft,
+                        answerAudience: {
+                          kind: 'industries',
+                          industryIds: industryAudience(draft.answerAudience).industryIds,
+                          answersToClaimedIndustry: event.target.checked,
+                        },
+                      })
+                    }
+                  />
+                  名乗った業種でも答える
+                </label>
+              </>
+            ) : null}
+          </fieldset>
+        ) : null}
         <Label className={FIELD_LABEL_CLASS}>
           本文
           <textarea

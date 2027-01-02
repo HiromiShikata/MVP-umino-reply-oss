@@ -5,6 +5,7 @@ export interface KnowledgeDocumentDraft {
   readonly body: string;
   readonly sourceUrl: string;
   readonly organizationId: string | null;
+  readonly answerAudience: NonNullable<KnowledgeDocumentSummary['answerAudience']>;
 }
 
 export const EMPTY_KNOWLEDGE_DOCUMENT_DRAFT: KnowledgeDocumentDraft = {
@@ -12,6 +13,7 @@ export const EMPTY_KNOWLEDGE_DOCUMENT_DRAFT: KnowledgeDocumentDraft = {
   body: '',
   sourceUrl: '',
   organizationId: null,
+  answerAudience: { kind: 'everyone' },
 };
 
 export const draftFromDocument = (document: KnowledgeDocumentSummary): KnowledgeDocumentDraft => ({
@@ -19,6 +21,7 @@ export const draftFromDocument = (document: KnowledgeDocumentSummary): Knowledge
   body: document.body,
   sourceUrl: document.sourceUrl ?? '',
   organizationId: document.organizationId,
+  answerAudience: document.answerAudience ?? { kind: 'everyone' },
 });
 
 export const requestFromDraft = (draft: KnowledgeDocumentDraft): KnowledgeDocumentWriteRequest => ({
@@ -26,4 +29,5 @@ export const requestFromDraft = (draft: KnowledgeDocumentDraft): KnowledgeDocume
   body: draft.body,
   organizationId: draft.organizationId,
   sourceUrl: draft.sourceUrl.trim() === '' ? null : draft.sourceUrl.trim(),
+  answerAudience: draft.answerAudience,
 });
