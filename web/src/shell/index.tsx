@@ -13,9 +13,11 @@ import { BOTTOM_NAVIGATION_PATHS, isTenantScreenPath, NAVIGATION_ITEMS } from '.
 export const AppShell = ({
   tenantAdministrationEnabled = true,
   restrictSuperAdminTenantScreens = true,
+  showNavigation = true,
 }: {
   readonly tenantAdministrationEnabled?: boolean;
   readonly restrictSuperAdminTenantScreens?: boolean;
+  readonly showNavigation?: boolean;
 }) => {
   const session = useCurrentSession();
   const navigate = useNavigate();
@@ -43,16 +45,24 @@ export const AppShell = ({
   const menuItems = allowedItems.filter((item) => !isBottomItem(item));
   const menuActive = menuOpen || menuItems.some((item) => pathname.startsWith(item.path));
   return (
-    <div className="grid min-h-screen grid-rows-[64px_1fr] sm:grid-cols-[183px_1fr]">
-      <div className="sm:col-span-2">
+    <div
+      className={
+        showNavigation
+          ? 'grid min-h-screen grid-rows-[64px_1fr] sm:grid-cols-[183px_1fr]'
+          : 'grid min-h-screen grid-rows-[64px_1fr]'
+      }
+    >
+      <div className={showNavigation ? 'sm:col-span-2' : undefined}>
         <Header userMenu={<UserMenu displayName={session.user.displayName} onSignOut={signOut} />} />
       </div>
-      <SideNavigation items={allowedItems} />
-      <main className="min-w-0 p-4 pb-24 sm:p-8 sm:pb-8">
+      {showNavigation ? <SideNavigation items={allowedItems} /> : null}
+      <main className={showNavigation ? 'min-w-0 p-4 pb-24 sm:p-8 sm:pb-8' : 'min-w-0 p-4 sm:p-8'}>
         {isOperator && isTenantScreenPath(pathname) ? <TenantScreenForbidden title="テナント画面" /> : <Outlet />}
       </main>
-      <BottomNavigation items={bottomItems} onMenu={() => setMenuOpen((open) => !open)} menuActive={menuActive} />
-      {menuOpen ? <MenuSheet items={menuItems} onClose={() => setMenuOpen(false)} /> : null}
+      {showNavigation ? (
+        <BottomNavigation items={bottomItems} onMenu={() => setMenuOpen((open) => !open)} menuActive={menuActive} />
+      ) : null}
+      {showNavigation && menuOpen ? <MenuSheet items={menuItems} onClose={() => setMenuOpen(false)} /> : null}
     </div>
   );
 };
