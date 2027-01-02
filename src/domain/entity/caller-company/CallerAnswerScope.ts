@@ -2,9 +2,9 @@ import type { E164PhoneNumber } from './PhoneNumberE164';
 
 export type AnswerAudience =
   | { readonly kind: 'everyone' }
+  | { readonly kind: 'caller_companies'; readonly callerCompanyIds: readonly string[] }
   | {
-      readonly kind: 'limited';
-      readonly callerCompanyIds: readonly string[];
+      readonly kind: 'industries';
       readonly industryIds: readonly string[];
       readonly answersToClaimedIndustry: boolean;
     };
@@ -41,24 +41,19 @@ const findMatchedCaller = (input: CallerAnswerScopeInput): RegisteredCallerPhone
   );
 };
 
-const isLimitedDocumentAnswerable = (
-  audience: Extract<AnswerAudience, { kind: 'limited' }>,
-  matched: RegisteredCallerPhoneNumber,
-  claimedIndustryId: string | null,
-): boolean => {
-  if (audience.callerCompanyIds.includes(matched.callerCompanyId)) return true;
-  if (matched.industryId !== null && audience.industryIds.includes(matched.industryId)) return true;
-  return (
-    audience.answersToClaimedIndustry && claimedIndustryId !== null && audience.industryIds.includes(claimedIndustryId)
-  );
-};
-
 export const selectAnswerableDocuments = (input: CallerAnswerScopeInput): AnswerableDocument[] => {
   const matched = findMatchedCaller(input);
   return input.documents.filter((document) => {
     if (document.tenantId !== input.tenantId) return false;
     if (document.audience.kind === 'everyone') return true;
-    if (matched === null) return false;
-    return isLimitedDocumentAnswerable(document.audience, matched, input.claimedIndustryId);
+    if (document.audience.kind === 'caller_companies') {
+      return matched !== null && document.audience.callerCompanyIds.includes(matched.callerCompanyId);
+    }
+    if (document.audience.answersToClaimedIndustry && input.claimedIndustryId !== null) {
+      return document.audience.industryIds.includes(input.claimedIndustryId);
+    }
+    return (
+      matched !== null && matched.industryId !== null && document.audience.industryIds.includes(matched.industryId)
+    );
   });
 };

@@ -1,3 +1,5 @@
+import { selectAnswerableDocuments } from '../../../domain/entity/caller-company/CallerAnswerScope';
+import { type E164PhoneNumber, toE164PhoneNumber } from '../../../domain/entity/caller-company/PhoneNumberE164';
 import { phoneReceptionStateOf } from '../../../domain/entity/service-release/PhoneReceptionState';
 import { effectivePhoneLineModes } from '../../../domain/policy/PhoneLineModeSelection';
 import { isWithinReceptionHours } from '../../../domain/policy/ReceptionHours';
@@ -11,6 +13,7 @@ import {
 } from '../../realtime/OpenAiRealtimeConnection';
 import { d1BotProfileRepository } from '../../repository/d1/D1BotProfileRepository';
 import { d1InquiryCallRepository } from '../../repository/d1/D1InquiryCallRepository';
+import { d1KnowledgeDocumentRepository } from '../../repository/d1/D1KnowledgeDocumentRepository';
 import { d1PhoneLineRepository } from '../../repository/d1/D1PhoneLineRepository';
 import { d1PublishedKnowledgeRepository } from '../../repository/d1/D1PublishedKnowledgeRepository';
 import { d1SqlClient } from '../../repository/d1/D1SqlClient';
@@ -48,7 +51,39 @@ export class InquiryCallSessionDurableObject {
     const profile = await d1BotProfileRepository(sql).findByTenantId(line.tenantId);
     const tenant = await d1TenantSettingsRepository(sql).findByTenant(line.tenantId);
     if (tenant === null) return new Response('unknown tenant', { status: 404 });
-    const documents = await d1PublishedKnowledgeRepository(sql).listPublished(line.tenantId);
+    const callerPhoneNumber = await d1InquiryCallRepository(sql).findCallerPhoneNumber(inquiryId);
+    const registeredCallerPhoneNumbers = await sql.all<{
+      tenant_id: string;
+      caller_company_id: string;
+      industry_id: string | null;
+      phone_number: string;
+    }>(
+      'SELECT p.tenant_id, p.caller_company_id, c.industry_id, p.phone_number FROM caller_company_phone_numbers p JOIN caller_companies c ON c.id = p.caller_company_id WHERE p.tenant_id = ?',
+      [line.tenantId],
+    );
+    const publishedDocuments = (await d1KnowledgeDocumentRepository(sql).listByTenant(line.tenantId))
+      .filter((document) => document.status === 'published')
+      .map((document) => ({
+        ...document,
+        audience: document.answerAudience ?? { kind: 'everyone' as const },
+      }));
+    const documents =
+      phoneReceptionStateOf(this.env.PHONE_RECEPTION_STATE ?? null) === 'released'
+        ? publishedDocuments.filter((document) =>
+            selectAnswerableDocuments({
+              tenantId: line.tenantId,
+              callerPhoneNumber: callerPhoneNumber === null ? null : toE164PhoneNumber(callerPhoneNumber),
+              claimedIndustryId: null,
+              registeredCallerPhoneNumbers: registeredCallerPhoneNumbers.map((number) => ({
+                tenantId: number.tenant_id,
+                callerCompanyId: number.caller_company_id,
+                industryId: number.industry_id,
+                phoneNumber: number.phone_number as E164PhoneNumber,
+              })),
+              documents: publishedDocuments,
+            }).some((selected) => selected.id === document.id),
+          )
+        : await d1PublishedKnowledgeRepository(sql).listPublished(line.tenantId);
 
     let realtimeSocket: Awaited<ReturnType<typeof connectOpenAiRealtime>>;
     try {

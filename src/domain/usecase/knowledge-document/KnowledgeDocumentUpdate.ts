@@ -44,6 +44,7 @@ export const knowledgeDocumentUpdate =
       organizationId: input.organizationId,
       sourceUrl: input.sourceUrl,
       updatedAt: deps.runtime.nowIso(),
+      answerAudience: input.answerAudience ?? current.answerAudience,
     };
     await deps.knowledgeDocumentRepository.save(updated);
     return success(updated);

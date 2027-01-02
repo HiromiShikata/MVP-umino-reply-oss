@@ -13,9 +13,11 @@ import { BOTTOM_NAVIGATION_PATHS, isTenantScreenPath, NAVIGATION_ITEMS } from '.
 export const AppShell = ({
   tenantAdministrationEnabled = true,
   restrictSuperAdminTenantScreens = true,
+  phoneReceptionReleased = false,
 }: {
   readonly tenantAdministrationEnabled?: boolean;
   readonly restrictSuperAdminTenantScreens?: boolean;
+  readonly phoneReceptionReleased?: boolean;
 }) => {
   const session = useCurrentSession();
   const navigate = useNavigate();
@@ -33,9 +35,11 @@ export const AppShell = ({
   };
   const isOperator = restrictSuperAdminTenantScreens && session.user.roleKind === 'superAdmin';
   const allowedItems = NAVIGATION_ITEMS.filter((item) =>
-    item.path === '/admin/tenants'
-      ? tenantAdministrationEnabled && session.user.roleKind === 'superAdmin'
-      : item.permission !== undefined && session.user.permissions.includes(item.permission),
+    item.path === '/caller-companies'
+      ? phoneReceptionReleased && session.user.permissions.includes('KnowledgeManagement')
+      : item.path === '/admin/tenants'
+        ? tenantAdministrationEnabled && session.user.roleKind === 'superAdmin'
+        : item.permission !== undefined && session.user.permissions.includes(item.permission),
   );
   const isBottomItem = (item: (typeof allowedItems)[number]) =>
     item.permission === undefined || BOTTOM_NAVIGATION_PATHS.includes(item.path);

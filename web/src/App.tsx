@@ -4,6 +4,7 @@ import { AdminTenantDetailPage } from './admin-tenant-detail';
 import { AdminTenantsPage } from './admin-tenants';
 import { AuditLogsPage } from './audit-logs';
 import { CallDetailPage } from './call';
+import { CallerCompaniesPage } from './caller-companies';
 import { CallsPage } from './calls';
 import { InquiryListPage } from './inquiries';
 import { InquiryDetailPage } from './inquiry-detail';
@@ -27,13 +28,13 @@ import { UsersPage } from './users';
 import { UsersImportPage } from './users-import';
 import { WidgetEmbedPage, WidgetPage } from './widget';
 
-const ReleasedRoutes = () => (
+const ReleasedRoutes = ({ phoneReceptionReleased }: { readonly phoneReceptionReleased: boolean }) => (
   <Routes>
     <Route path="/login" element={<LoginPage enableGoogleSignIn />} />
     <Route path="/w/:siteCode" element={<WidgetPage />} />
     <Route path="/w/:siteCode/embed" element={<WidgetEmbedPage />} />
     <Route path="/invitations/:invitationToken" element={<InvitationPage />} />
-    <Route element={<AppShell />}>
+    <Route element={<AppShell phoneReceptionReleased={phoneReceptionReleased} />}>
       <Route path="/account" element={<AccountPage />} />
       <Route path="/inquiries" element={<InquiryListPage />} />
       <Route path="/inquiries/:inquiryId" element={<InquiryDetailPage />} />
@@ -45,6 +46,7 @@ const ReleasedRoutes = () => (
       <Route path="/knowledge" element={<KnowledgePage />} />
       <Route path="/knowledge/new" element={<KnowledgeEditPage />} />
       <Route path="/knowledge/:knowledgeDocumentId" element={<KnowledgeEditPage />} />
+      {phoneReceptionReleased ? <Route path="/caller-companies" element={<CallerCompaniesPage />} /> : null}
       <Route path="/settings/tenant" element={<TenantSettingsPage />} />
       <Route path="/settings/bot" element={<BotSettingsPage />} />
       <Route path="/settings/web" element={<WebSettingsPage />} />
@@ -92,7 +94,7 @@ export const App = () => {
           </button>
         </div>
       ) : release.inquiryServiceState === 'released' ? (
-        <ReleasedRoutes />
+        <ReleasedRoutes phoneReceptionReleased={release.phoneReceptionState === 'released'} />
       ) : (
         <UnreleasedRoutes />
       )}

@@ -26,6 +26,11 @@ export const createApp = (options: AppOptions): Hono<AppBindings> => {
   });
 
   for (const endpoint of API_V1_ENDPOINTS as readonly EndpointDefinition[]) {
+    if (
+      (endpoint.id.startsWith('industry.') || endpoint.id.startsWith('callerCompany.')) &&
+      options.phoneReceptionState !== 'released'
+    )
+      continue;
     const isReleased = options.inquiryServiceState === 'released';
     if (!isReleased && endpoint.id !== 'service.release.read' && !UNRELEASED_CONTRACT_ENDPOINT_IDS.has(endpoint.id)) {
       continue;

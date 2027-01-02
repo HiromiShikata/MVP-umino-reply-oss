@@ -9,4 +9,5 @@ export interface KnowledgeDocument {
   readonly sourceUrl: string | null;
   readonly status: KnowledgeDocumentStatus;
   readonly updatedAt: string;
+  readonly answerAudience?: import('../caller-company/CallerAnswerScope').AnswerAudience;
 }

@@ -24,9 +24,10 @@ const toSummary = (document: KnowledgeDocument): KnowledgeDocumentSummary => ({
   status: document.status,
   organizationId: document.organizationId,
   updatedAt: document.updatedAt,
+  answerAudience: document.answerAudience ?? { kind: 'everyone' },
 });
 
-export const knowledgeDocumentHandlers = ({ sql, runtime }: HandlerDependencies): HandlerMap => {
+export const knowledgeDocumentHandlers = ({ sql, runtime, phoneReceptionState }: HandlerDependencies): HandlerMap => {
   const knowledgeDocumentRepository = d1KnowledgeDocumentRepository(sql);
   const scopeDeps = {
     organizationRepository: d1OrganizationRepository(sql),
@@ -57,9 +58,38 @@ export const knowledgeDocumentHandlers = ({ sql, runtime }: HandlerDependencies)
         return body.response;
       }
       const input: KnowledgeDocumentWriteRequest = body.value;
-      const result = await knowledgeDocumentCreate(deps)(session.actor, c.req.param('tenantId') ?? '', input);
+      const audience = phoneReceptionState === 'released' ? input.answerAudience : undefined;
+      if (audience && audience.kind !== 'everyone') {
+        const ids = audience.kind === 'caller_companies' ? audience.callerCompanyIds : audience.industryIds;
+        if (ids.length === 0) return apiError(c, 'invalid_input');
+        const table = audience.kind === 'caller_companies' ? 'caller_companies' : 'industries';
+        const rows = await sql.all<{ id: string }>(
+          `SELECT id FROM ${table} WHERE tenant_id = ? AND id IN (${ids.map(() => '?').join(',')})`,
+          [c.req.param('tenantId') ?? '', ...ids],
+        );
+        if (rows.length !== ids.length) return apiError(c, 'invalid_input');
+      }
+      const result = await knowledgeDocumentCreate(deps)(session.actor, c.req.param('tenantId') ?? '', {
+        ...input,
+        answerAudience: audience,
+      });
       if (!result.ok) {
         return respondUseCaseError(c, result.error);
+      }
+      if (audience && JSON.stringify(audience) !== JSON.stringify({ kind: 'everyone' })) {
+        await sql.run(
+          'INSERT INTO audit_logs (id, tenant_id, actor_user_id, action, target_type, target_id, result, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            runtime.newId(),
+            c.req.param('tenantId') ?? null,
+            session.actor.userId,
+            'knowledge.audience.change',
+            'knowledgeDocument',
+            result.value.id,
+            'success',
+            runtime.nowIso(),
+          ],
+        );
       }
       return c.json(toSummary(result.value), 201);
     },
@@ -88,14 +118,40 @@ export const knowledgeDocumentHandlers = ({ sql, runtime }: HandlerDependencies)
         return body.response;
       }
       const input: KnowledgeDocumentWriteRequest = body.value;
+      const audience = phoneReceptionState === 'released' ? input.answerAudience : undefined;
+      if (audience && audience.kind !== 'everyone') {
+        const ids = audience.kind === 'caller_companies' ? audience.callerCompanyIds : audience.industryIds;
+        if (ids.length === 0) return apiError(c, 'invalid_input');
+        const table = audience.kind === 'caller_companies' ? 'caller_companies' : 'industries';
+        const rows = await sql.all<{ id: string }>(
+          `SELECT id FROM ${table} WHERE tenant_id = ? AND id IN (${ids.map(() => '?').join(',')})`,
+          [c.req.param('tenantId') ?? '', ...ids],
+        );
+        if (rows.length !== ids.length) return apiError(c, 'invalid_input');
+      }
       const result = await knowledgeDocumentUpdate(deps)(
         session.actor,
         c.req.param('tenantId') ?? '',
         c.req.param('knowledgeDocumentId') ?? '',
-        input,
+        { ...input, answerAudience: audience },
       );
       if (!result.ok) {
         return respondUseCaseError(c, result.error);
+      }
+      if (audience && audience.kind !== 'everyone') {
+        await sql.run(
+          'INSERT INTO audit_logs (id, tenant_id, actor_user_id, action, target_type, target_id, result, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            runtime.newId(),
+            c.req.param('tenantId') ?? null,
+            session.actor.userId,
+            'knowledge.audience.change',
+            'knowledgeDocument',
+            result.value.id,
+            'success',
+            runtime.nowIso(),
+          ],
+        );
       }
       return c.json(toSummary(result.value), 200);
     },

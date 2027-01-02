@@ -1,3 +1,4 @@
+import type { AnswerAudience } from '../../entity/caller-company/CallerAnswerScope';
 import type { KnowledgeDocument } from '../../entity/knowledge-document/KnowledgeDocument';
 import type { AuthenticatedActor } from '../../policy/AuthenticatedActor';
 import type { RuntimePort } from '../adapter-interface/RuntimePort';
@@ -14,6 +15,7 @@ export interface KnowledgeDocumentWriteInput {
   readonly body: string;
   readonly organizationId: string | null;
   readonly sourceUrl: string | null;
+  readonly answerAudience?: AnswerAudience;
 }
 
 export const knowledgeDocumentCreate =
@@ -47,6 +49,7 @@ export const knowledgeDocumentCreate =
       sourceUrl: input.sourceUrl,
       status: 'draft',
       updatedAt: deps.runtime.nowIso(),
+      answerAudience: input.answerAudience ?? { kind: 'everyone' },
     };
     await deps.knowledgeDocumentRepository.save(document);
     return success(document);
