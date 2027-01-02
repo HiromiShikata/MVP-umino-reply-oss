@@ -35,6 +35,13 @@ const limitedClaimedIndustry: AnswerableDocument = {
   body: 'claimed',
   audience: { kind: 'industries', industryIds: ['industry-y'], answersToClaimedIndustry: true },
 };
+const limitedRegisteredIndustry: AnswerableDocument = {
+  id: 'doc-registered-industry',
+  tenantId: TENANT,
+  title: '登録業種限定',
+  body: 'registered-industry',
+  audience: { kind: 'industries', industryIds: ['industry-x'], answersToClaimedIndustry: true },
+};
 const otherTenantEveryone: AnswerableDocument = {
   ...everyone,
   id: 'doc-other-tenant',
@@ -75,6 +82,20 @@ describe('selectAnswerableDocuments', () => {
       'claimed industry opens an opted-in industry document even when the number is unregistered',
       { ...baseInput, callerPhoneNumber: UNREGISTERED_PHONE, claimedIndustryId: 'industry-y' },
       ['doc-everyone', 'doc-claimed'],
+    ],
+    [
+      'registered company industry remains answerable after claiming a different industry',
+      {
+        ...baseInput,
+        claimedIndustryId: 'industry-y',
+        documents: [...baseInput.documents, limitedRegisteredIndustry],
+      },
+      ['doc-everyone', 'doc-company', 'doc-industry', 'doc-claimed', 'doc-registered-industry'],
+    ],
+    [
+      'company-limited documents stay unaffected by claimed industry',
+      { ...baseInput, claimedIndustryId: 'industry-y', documents: [everyone, limitedToCompany] },
+      ['doc-everyone', 'doc-company'],
     ],
     [
       'claimed industry does not open a document whose flag is off',
