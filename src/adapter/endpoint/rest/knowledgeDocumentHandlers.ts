@@ -119,7 +119,9 @@ export const knowledgeDocumentHandlers = ({ sql, runtime, phoneReceptionState }:
       }
       const input: KnowledgeDocumentWriteRequest = body.value;
       const audience = phoneReceptionState === 'released' ? input.answerAudience : undefined;
-      if (audience && audience.kind !== 'everyone') {
+      const currentDocument = await knowledgeDocumentRepository.findById(c.req.param('tenantId') ?? '', c.req.param('knowledgeDocumentId') ?? '');
+      const previousAudience = currentDocument?.answerAudience ?? { kind: 'everyone' as const };
+      if (audience && audience.kind !== 'everyone' && JSON.stringify(audience) !== JSON.stringify(previousAudience)) {
         const ids = audience.kind === 'caller_companies' ? audience.callerCompanyIds : audience.industryIds;
         if (ids.length === 0) return apiError(c, 'invalid_input');
         const table = audience.kind === 'caller_companies' ? 'caller_companies' : 'industries';
@@ -138,7 +140,7 @@ export const knowledgeDocumentHandlers = ({ sql, runtime, phoneReceptionState }:
       if (!result.ok) {
         return respondUseCaseError(c, result.error);
       }
-      if (audience && audience.kind !== 'everyone') {
+      if (audience && JSON.stringify(audience) !== JSON.stringify(previousAudience)) {
         await sql.run(
           'INSERT INTO audit_logs (id, tenant_id, actor_user_id, action, target_type, target_id, result, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
           [

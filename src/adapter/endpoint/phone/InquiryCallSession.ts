@@ -6,6 +6,7 @@ import {
   transcriptConsentQuestion,
 } from '../../../domain/policy/PhoneConsentQuestion';
 import { spokenPhoneNumber } from '../../../domain/policy/SpokenPhoneNumber';
+import { knowledgeInstructions as knowledgeInstructionsForClaim } from '../../realtime/OpenAiRealtimeConnection';
 
 export interface InquiryCallStore {
   recordConsent(consentType: 'recording' | 'transcript', granted: boolean): Promise<void>;
@@ -36,6 +37,7 @@ export const withdrawalSentence = '録音と文字起こしを取り消しまし
 export const contactThanks = 'ありがとうございます。担当者からご連絡します。';
 
 export const answerGroundingTool = 'answer_grounding';
+export const declareIndustryTool = 'declare_industry';
 
 type Stage = 'recording_question' | 'transcript_question' | 'question' | 'contact';
 
@@ -50,6 +52,11 @@ export interface InquirySessionDeps {
   readonly publishedKnowledgeIds: readonly string[];
   readonly recordingMode?: PhoneRecordingMode;
   readonly reportAnswerFailure: (error: unknown) => Promise<void>;
+  readonly industryClaim?: {
+    readonly answerableDocuments: (
+      industryName: string,
+    ) => Promise<readonly { id: string; title: string; body: string }[]>;
+  };
   readonly texts?: {
     readonly greeting: string;
   };
@@ -157,6 +164,8 @@ export class InquiryCallSession {
         return;
       case 'response.function_call_arguments.done':
         if (event.name === answerGroundingTool) await this.checkGrounding(event.arguments ?? '{}', event.call_id ?? '');
+        if (event.name === declareIndustryTool)
+          await this.declareIndustry(event.arguments ?? '{}', event.call_id ?? '');
         return;
       case 'response.done':
         if (event.response !== undefined && event.response !== null && typeof event.response === 'object') {
@@ -184,6 +193,26 @@ export class InquiryCallSession {
       default:
         return;
     }
+  }
+
+  private async declareIndustry(argumentsJson: string, callId: string): Promise<void> {
+    if (!this.deps.industryClaim) return;
+    const args = JSON.parse(argumentsJson) as { industryName?: unknown };
+    if (typeof args.industryName !== 'string') return;
+    const documents = await this.deps.industryClaim.answerableDocuments(args.industryName);
+    this.deps.realtime.send(
+      JSON.stringify({ type: 'session.update', session: { instructions: knowledgeInstructionsForClaim(documents) } }),
+    );
+    this.deps.realtime.send(
+      JSON.stringify({
+        type: 'conversation.item.create',
+        item: {
+          type: 'function_call_output',
+          call_id: callId,
+          output: JSON.stringify({ accepted: true, documentIds: documents.map((document) => document.id) }),
+        },
+      }),
+    );
   }
 
   private askConsent(stage: 'recording_question' | 'transcript_question', spoken: string): void {

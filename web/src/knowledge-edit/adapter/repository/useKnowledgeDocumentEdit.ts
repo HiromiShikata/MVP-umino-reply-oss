@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type {
+  CallerCompanyListResponse,
+  IndustryListResponse,
   KnowledgeDocumentSummary,
   OrganizationListResponse,
   OrganizationSummary,
@@ -55,6 +57,39 @@ export const useOrganizationOptions = (tenantId: string): LoadState<readonly Org
       active = false;
     };
   }, [tenantId]);
+  return state;
+};
+
+export const useAnswerAudienceOptions = (tenantId: string, enabled = true) => {
+  const [state, setState] = useState<
+    LoadState<{
+      companies: CallerCompanyListResponse['callerCompanies'];
+      industries: IndustryListResponse['industries'];
+    }>
+  >({ kind: 'loading' });
+  useEffect(() => {
+    if (!enabled) {
+      setState({ kind: 'loaded', value: { companies: [], industries: [] } });
+      return;
+    }
+    let active = true;
+    void Promise.all([
+      apiRequest<CallerCompanyListResponse>('GET', `/tenants/${tenantId}/caller-companies`),
+      apiRequest<IndustryListResponse>('GET', `/tenants/${tenantId}/industries`),
+    ]).then(([companies, industries]) => {
+      if (!active) return;
+      if (!companies.ok) setState({ kind: 'failed', message: companies.message });
+      else if (!industries.ok) setState({ kind: 'failed', message: industries.message });
+      else
+        setState({
+          kind: 'loaded',
+          value: { companies: companies.data.callerCompanies, industries: industries.data.industries },
+        });
+    });
+    return () => {
+      active = false;
+    };
+  }, [tenantId, enabled]);
   return state;
 };
 

@@ -44,9 +44,17 @@ const ReleasedRoutes = ({ phoneReceptionReleased }: { readonly phoneReceptionRel
       <Route path="/users/import" element={<UsersImportPage />} />
       <Route path="/users/:userId" element={<UserDetailPage />} />
       <Route path="/knowledge" element={<KnowledgePage />} />
-      <Route path="/knowledge/new" element={<KnowledgeEditPage />} />
-      <Route path="/knowledge/:knowledgeDocumentId" element={<KnowledgeEditPage />} />
-      {phoneReceptionReleased ? <Route path="/caller-companies" element={<CallerCompaniesPage />} /> : null}
+      <Route path="/knowledge/new" element={<KnowledgeEditPage phoneReceptionReleased={phoneReceptionReleased} />} />
+      <Route
+        path="/knowledge/:knowledgeDocumentId"
+        element={<KnowledgeEditPage phoneReceptionReleased={phoneReceptionReleased} />}
+      />
+      {phoneReceptionReleased ? (
+        <>
+          <Route path="/caller-companies" element={<CallerCompaniesPage />} />
+          <Route path="/industries" element={<CallerCompaniesPage initialTab="industries" />} />
+        </>
+      ) : null}
       <Route path="/settings/tenant" element={<TenantSettingsPage />} />
       <Route path="/settings/bot" element={<BotSettingsPage />} />
       <Route path="/settings/web" element={<WebSettingsPage />} />
@@ -72,6 +80,8 @@ const UnreleasedRoutes = () => (
       <Route path="/inquiries" element={<NotYetPage />} />
       <Route path="/calls" element={<NotYetPage />} />
       <Route path="/knowledge" element={<NotYetPage />} />
+      <Route path="/caller-companies" element={<NotYetPage />} />
+      <Route path="/industries" element={<NotYetPage />} />
       <Route path="/users" element={<NotYetPage />} />
       <Route path="/organizations" element={<NotYetPage />} />
       <Route path="/roles" element={<NotYetPage />} />

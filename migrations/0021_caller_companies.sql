@@ -22,7 +22,7 @@ CREATE TABLE caller_company_phone_numbers (
 );
 
 ALTER TABLE knowledge_documents ADD COLUMN answer_audience TEXT NOT NULL DEFAULT 'everyone'
-  CHECK (answer_audience IN ('everyone', 'caller_companies', 'industries', 'limited'));
+  CHECK (answer_audience IN ('everyone', 'caller_companies', 'industries'));
 ALTER TABLE knowledge_documents ADD COLUMN answers_to_claimed_industry INTEGER NOT NULL DEFAULT 0
   CHECK (answers_to_claimed_industry IN (0, 1));
 
@@ -37,6 +37,5 @@ CREATE TABLE knowledge_document_industries (
   knowledge_document_id TEXT NOT NULL REFERENCES knowledge_documents(id) ON DELETE CASCADE,
   industry_id TEXT NOT NULL REFERENCES industries(id) ON DELETE CASCADE,
   tenant_id TEXT NOT NULL REFERENCES tenants(id),
-  answers_to_claimed_industry INTEGER NOT NULL DEFAULT 0 CHECK (answers_to_claimed_industry IN (0, 1)),
   PRIMARY KEY (knowledge_document_id, industry_id)
 );

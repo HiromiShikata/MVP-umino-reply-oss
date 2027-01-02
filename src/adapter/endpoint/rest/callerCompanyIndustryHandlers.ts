@@ -62,7 +62,7 @@ export const callerCompanyIndustryHandlers = (deps: HandlerDependencies): Handle
     updatedAt: row.updated_at,
     phoneNumbers: (
       await deps.sql.all<{ phone_number: string }>(
-        'SELECT phone_number FROM caller_company_phone_numbers WHERE caller_company_id = ? ORDER BY id',
+        'SELECT phone_number FROM caller_company_phone_numbers WHERE caller_company_id = ? ORDER BY phone_number',
         [row.id],
       )
     ).map((p) => p.phone_number),

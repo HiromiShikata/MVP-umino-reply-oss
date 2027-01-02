@@ -7,6 +7,7 @@ import { ScreenState } from '../shared/presentation/ScreenState';
 import { useCurrentSession } from '../shell/adapter/repository/useCurrentSession';
 import { KnowledgeDocumentForm } from './adapter/presentation/KnowledgeDocumentForm';
 import {
+  useAnswerAudienceOptions,
   useKnowledgeDocument,
   useKnowledgeDocumentSave,
   useOrganizationOptions,
@@ -17,7 +18,11 @@ import {
   type KnowledgeDocumentDraft,
 } from './domain/KnowledgeDocumentDraft';
 
-export const KnowledgeEditPage = () => {
+export const KnowledgeEditPage = ({
+  phoneReceptionReleased = false,
+}: {
+  readonly phoneReceptionReleased?: boolean;
+}) => {
   const session = useCurrentSession();
   if (session.kind === 'signedOut') {
     return <Navigate to="/login" replace />;
@@ -25,21 +30,32 @@ export const KnowledgeEditPage = () => {
   if (session.kind === 'loading') {
     return null;
   }
-  return <KnowledgeEditContainer tenantId={session.user.tenantId ?? ''} />;
+  return (
+    <KnowledgeEditContainer tenantId={session.user.tenantId ?? ''} phoneReceptionReleased={phoneReceptionReleased} />
+  );
 };
 
-const KnowledgeEditContainer = ({ tenantId }: { readonly tenantId: string }) => {
+const KnowledgeEditContainer = ({
+  tenantId,
+  phoneReceptionReleased,
+}: {
+  readonly tenantId: string;
+  readonly phoneReceptionReleased: boolean;
+}) => {
   const { knowledgeDocumentId } = useParams();
   const requestedId = knowledgeDocumentId === undefined || knowledgeDocumentId === 'new' ? null : knowledgeDocumentId;
   const document = useKnowledgeDocument(tenantId, requestedId);
   const organizations = useOrganizationOptions(tenantId);
-  if (document.kind === 'failed' || organizations.kind === 'failed') {
+  const audienceOptions = useAnswerAudienceOptions(tenantId, phoneReceptionReleased);
+  if (document.kind === 'failed' || organizations.kind === 'failed' || audienceOptions.kind === 'failed') {
     const failure =
       document.kind === 'failed'
         ? { status: document.status ?? 500, message: document.message }
         : organizations.kind === 'failed'
           ? { status: organizations.status ?? 500, message: organizations.message }
-          : { status: 500, message: '' };
+          : audienceOptions.kind === 'failed'
+            ? { status: audienceOptions.status ?? 500, message: audienceOptions.message }
+            : { status: 500, message: '' };
     return (
       <ScreenState
         kind="failure"
@@ -49,7 +65,7 @@ const KnowledgeEditContainer = ({ tenantId }: { readonly tenantId: string }) => 
       />
     );
   }
-  if (document.kind === 'loading' || organizations.kind === 'loading') {
+  if (document.kind === 'loading' || organizations.kind === 'loading' || audienceOptions.kind === 'loading') {
     return <ScreenState kind="loading" />;
   }
   return (
@@ -60,6 +76,9 @@ const KnowledgeEditContainer = ({ tenantId }: { readonly tenantId: string }) => 
       initialDraft={document.value === null ? EMPTY_KNOWLEDGE_DOCUMENT_DRAFT : draftFromDocument(document.value)}
       published={document.value?.status === 'published'}
       organizations={organizations.value}
+      companies={audienceOptions.value.companies}
+      industries={audienceOptions.value.industries}
+      phoneReceptionReleased={phoneReceptionReleased}
     />
   );
 };
@@ -70,12 +89,17 @@ const KnowledgeEditLoaded = ({
   initialDraft,
   published,
   organizations,
+  companies,
+  industries,
 }: {
   readonly tenantId: string;
   readonly knowledgeDocumentId: string | null;
   readonly initialDraft: KnowledgeDocumentDraft;
   readonly published: boolean;
   readonly organizations: readonly OrganizationSummary[];
+  readonly companies: readonly import('../../../src/contract/v1/dto').CallerCompanySummary[];
+  readonly industries: readonly import('../../../src/contract/v1/dto').IndustrySummary[];
+  readonly phoneReceptionReleased: boolean;
 }) => {
   const navigate = useNavigate();
   const [draft, setDraft] = useState(initialDraft);
@@ -118,6 +142,9 @@ const KnowledgeEditLoaded = ({
           setIsPublished(next);
           void setStatus(knowledgeDocumentId, next);
         }}
+        companies={companies}
+        industries={industries}
+        phoneReceptionReleased={phoneReceptionReleased}
       />
     </div>
   );
