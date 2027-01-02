@@ -26,18 +26,18 @@ export const createApp = (options: AppOptions): Hono<AppBindings> => {
   });
 
   for (const endpoint of API_V1_ENDPOINTS as readonly EndpointDefinition[]) {
-    if (
+    const isPhoneReceptionUnreleasedEndpoint =
       (endpoint.id.startsWith('industry.') || endpoint.id.startsWith('callerCompany.')) &&
-      options.phoneReceptionState !== 'released'
-    )
-      continue;
+      options.phoneReceptionState !== 'released';
     const isReleased = options.inquiryServiceState === 'released';
     if (!isReleased && endpoint.id !== 'service.release.read' && !UNRELEASED_CONTRACT_ENDPOINT_IDS.has(endpoint.id)) {
       continue;
     }
     const fullPath = `/api/v1${endpoint.path}`;
     const handler =
-      endpoint.implemented && (isReleased || UNRELEASED_IMPLEMENTED_ENDPOINT_IDS.has(endpoint.id))
+      !isPhoneReceptionUnreleasedEndpoint &&
+      endpoint.implemented &&
+      (isReleased || UNRELEASED_IMPLEMENTED_ENDPOINT_IDS.has(endpoint.id))
         ? handlers[endpoint.id]
         : undefined;
     app.on(endpoint.method, fullPath, authorizeEndpoint(endpoint), handler ?? ((c) => apiError(c, 'not_implemented')));
