@@ -6,6 +6,7 @@ import { AuditLogsPage } from './audit-logs';
 import { CallDetailPage } from './call';
 import { CallerCompaniesPage } from './caller-companies';
 import { CallsPage } from './calls';
+import { IndustriesPage } from './industries';
 import { InquiryListPage } from './inquiries';
 import { InquiryDetailPage } from './inquiry-detail';
 import { InvitationPage } from './invitation';
@@ -49,12 +50,8 @@ const ReleasedRoutes = ({ phoneReceptionReleased }: { readonly phoneReceptionRel
         path="/knowledge/:knowledgeDocumentId"
         element={<KnowledgeEditPage phoneReceptionReleased={phoneReceptionReleased} />}
       />
-      {phoneReceptionReleased ? (
-        <>
-          <Route path="/caller-companies" element={<CallerCompaniesPage />} />
-          <Route path="/industries" element={<CallerCompaniesPage initialTab="industries" />} />
-        </>
-      ) : null}
+      <Route path="/caller-companies" element={phoneReceptionReleased ? <CallerCompaniesPage /> : <NotYetPage />} />
+      <Route path="/industries" element={phoneReceptionReleased ? <IndustriesPage /> : <NotYetPage />} />
       <Route path="/settings/tenant" element={<TenantSettingsPage />} />
       <Route path="/settings/bot" element={<BotSettingsPage />} />
       <Route path="/settings/web" element={<WebSettingsPage />} />
