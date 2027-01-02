@@ -13,7 +13,7 @@ import { d1SqlClient } from '../../repository/d1/D1SqlClient';
 import { d1TenantSettingsRepository } from '../../repository/d1/D1TenantSettingsRepository';
 import { r2RecordingFileStore } from '../../repository/r2/R2RecordingFileStore';
 import { createD1InquiryCallStore } from './D1InquiryCallStore';
-import { InquiryCallSession, recordingQuestion, transcriptQuestion } from './InquiryCallSession';
+import { greetingFor, InquiryCallSession, recordingQuestion, transcriptQuestion } from './InquiryCallSession';
 import { parseMediaStreamPath } from './mediaStreamToken';
 import { DEFAULT_OPENAI_BASE_URL, DEFAULT_REALTIME_MODEL, type PhoneEnv } from './PhoneEnv';
 import { phoneAnswerFailureReporter } from './phoneAnswerFailureReport';
@@ -72,6 +72,7 @@ export class InquiryCallSessionDurableObject {
         publicBaseUrl: this.env.PUBLIC_BASE_URL,
       }),
     });
+    const companyName = profile?.companyName ?? tenant.companyName;
     const session = new InquiryCallSession({
       realtime,
       store,
@@ -80,9 +81,9 @@ export class InquiryCallSessionDurableObject {
       outOfHoursGuidance: line.outOfHoursGuidance,
       publishedKnowledgeIds: documents.map((document) => document.id),
       reportAnswerFailure,
+      companyName,
       texts: {
-        greeting:
-          settings?.greetingText || `お電話ありがとうございます。${profile?.companyName ?? tenant.companyName}です。`,
+        greeting: settings?.greetingText || greetingFor(companyName),
         recordingQuestion: settings?.recordingConsentText || recordingQuestion,
         transcriptQuestion: settings?.transcriptConsentText || transcriptQuestion,
       },

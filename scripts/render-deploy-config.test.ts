@@ -113,6 +113,34 @@ describe('renderDeployConfig', () => {
     expect(result).toEqual({ ok: false, missing: [], invalid: ['COMPANY_SYMBOL_REVERSE_SVG'] });
   });
 
+  describe.each(['COMPANY_LOGO_SVG', 'COMPANY_SYMBOL_SVG', 'COMPANY_SYMBOL_REVERSE_SVG'] as const)(
+    'company SVG size cap for %s',
+    (name) => {
+      const cap = 48 * 1024;
+      // Builds an SVG whose UTF-8 byte length is exactly `bytes`; 'あ' is 3 bytes, so multi-byte text is counted.
+      const svgWithUtf8Bytes = (bytes: number): string =>
+        `<svg>${'あ'.repeat(Math.floor((bytes - 11) / 3))}${'a'.repeat((bytes - 11) % 3)}</svg>`;
+
+      it('builds the fixtures at the exact UTF-8 byte sizes', () => {
+        expect(Buffer.byteLength(svgWithUtf8Bytes(cap - 1), 'utf8')).toBe(cap - 1);
+        expect(Buffer.byteLength(svgWithUtf8Bytes(cap), 'utf8')).toBe(cap);
+        expect(Buffer.byteLength(svgWithUtf8Bytes(cap + 1), 'utf8')).toBe(cap + 1);
+      });
+
+      it('accepts a value just below 48 KB and exactly 48 KB', () => {
+        for (const bytes of [cap - 1, cap]) {
+          const result = renderDeployConfig(base, { ...completeEnvironment(), [name]: svgWithUtf8Bytes(bytes) });
+          expect(result.ok).toBe(true);
+        }
+      });
+
+      it('stops before any change when a value is one byte above 48 KB', () => {
+        const result = renderDeployConfig(base, { ...completeEnvironment(), [name]: svgWithUtf8Bytes(cap + 1) });
+        expect(result).toEqual({ ok: false, missing: [], invalid: [name] });
+      });
+    },
+  );
+
   it('never puts a value into the report of missing names', () => {
     const environment = { ...completeEnvironment(), OPENAI_API_KEY: undefined, PUBLIC_BASE_URL: '' };
     const result = renderDeployConfig(base, environment);

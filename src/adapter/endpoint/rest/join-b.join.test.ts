@@ -108,6 +108,7 @@ describe('join-b answer composition', () => {
       clock: () => '2026-12-28T00:00:00.000Z',
       isReceptionOpen: () => true,
       outOfHoursGuidance: line?.outOfHoursGuidance ?? '',
+      companyName: 'テスト株式会社',
       texts: {
         greeting: line?.greetingText ?? '',
         recordingQuestion: line?.recordingConsentText ?? '',
