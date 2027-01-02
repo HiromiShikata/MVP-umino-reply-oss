@@ -178,24 +178,166 @@ type ConsentOutcome = 'YES' | 'REFUSAL' | 'UNCLEAR';
 type ConsentReply = { answer: string; expected: ConsentOutcome };
 
 const stageRReplyTable: ConsentReply[] = [
-  ...['はい', 'ええ', 'うん', 'はい。', 'ええ！', 'うん？', 'はい  ', ' ええ ', 'は い', 'は、い', 'はいはい', 'そうです', 'お願いします', 'お願いいたします', 'いいです', '大丈夫です', '録音はいいです', 'はい、録音はいいです', 'はい、録音もいいです', 'はい、録音して大丈夫です', 'はい、録音も文字起こしも大丈夫です', 'はい、録音と文字起こしはお願いします', 'ええ、録音をお願いします', 'うん、録音は大丈夫です', 'はい！お願いします'].map((answer) => ({ answer, expected: 'YES' as const })),
-  ...['いいえ', 'いえ', 'いや', 'だめ', 'ダメ', '駄目です', '嫌です', '遠慮します', '控えてください', 'なしでお願いします', '不要です', 'しないでください', 'しません', 'やめてください', '断ります', '困ります', '結構です', '必要ないです', '必要はないです', 'いいえ結構です', 'はい、録音はダメです', 'はい、録音は控えてください', 'はい、録音はなしでお願いします', 'はい、録音は嫌です', 'はい、録音は遠慮します', 'はい、録音はしないでください', 'はい、録音は無しでお願いします'].map((answer) => ({ answer, expected: 'REFUSAL' as const })),
-  ...['はい、文字だけで', 'はい、文字起こしだけで', 'はい、文字だけお願いします', 'ええ、文字起こしはいいです', 'うん、文字でお願いします', '録音ではなく文字だけ', '文字起こしは大丈夫です', 'はい、テキストだけで', '営業の話です', 'ええと、どうでしょう', 'わかりません', 'ちょっと待ってください', 'そうですね', 'はいじゃない'].map((answer) => ({ answer, expected: 'UNCLEAR' as const })),
+  ...[
+    'はい',
+    'ええ',
+    'うん',
+    'はい。',
+    'ええ！',
+    'うん？',
+    'はい  ',
+    ' ええ ',
+    'は い',
+    'は、い',
+    'はいはい',
+    'そうです',
+    'お願いします',
+    'お願いいたします',
+    'いいです',
+    '大丈夫です',
+    '録音はいいです',
+    'はい、録音はいいです',
+    'はい、録音もいいです',
+    'はい、録音して大丈夫です',
+    'はい、録音も文字起こしも大丈夫です',
+    'はい、録音と文字起こしはお願いします',
+    'ええ、録音をお願いします',
+    'うん、録音は大丈夫です',
+    'はい！お願いします',
+  ].map((answer) => ({ answer, expected: 'YES' as const })),
+  ...[
+    'いいえ',
+    'いえ',
+    'いや',
+    'だめ',
+    'ダメ',
+    '駄目です',
+    '嫌です',
+    '遠慮します',
+    '控えてください',
+    'なしでお願いします',
+    '不要です',
+    'しないでください',
+    'しません',
+    'やめてください',
+    '断ります',
+    '困ります',
+    '結構です',
+    '必要ないです',
+    '必要はないです',
+    'いいえ結構です',
+    'はい、録音はダメです',
+    'はい、録音は控えてください',
+    'はい、録音はなしでお願いします',
+    'はい、録音は嫌です',
+    'はい、録音は遠慮します',
+    'はい、録音はしないでください',
+    'はい、録音は無しでお願いします',
+  ].map((answer) => ({ answer, expected: 'REFUSAL' as const })),
+  ...[
+    'はい、文字だけで',
+    'はい、文字起こしだけで',
+    'はい、文字だけお願いします',
+    'ええ、文字起こしはいいです',
+    'うん、文字でお願いします',
+    '録音ではなく文字だけ',
+    '文字起こしは大丈夫です',
+    'はい、テキストだけで',
+    '営業の話です',
+    'ええと、どうでしょう',
+    'わかりません',
+    'ちょっと待ってください',
+    'そうですね',
+    'はいじゃない',
+  ].map((answer) => ({ answer, expected: 'UNCLEAR' as const })),
 ];
 
 const stageTReplyTable: ConsentReply[] = [
-  ...['はい', 'ええ', 'うん', 'はい。', 'ええ！', 'うん？', 'はい  ', ' ええ ', 'は い', 'は、い', 'はいはい', 'そうです', 'お願いします', 'お願いいたします', 'いいです', '大丈夫です', '文字起こしはいいです', 'はい、文字起こしはいいです', 'はい、文字もお願いします', 'はい、文字にして大丈夫です', 'はい、文字起こしをお願いします', 'ええ、文字をお願いします', 'うん、文字は大丈夫です', 'はい！お願いします'].map((answer) => ({ answer, expected: 'YES' as const })),
-  ...['いいえ', 'いえ', 'いや', 'だめ', 'ダメ', '駄目です', '嫌です', '遠慮します', '控えてください', 'なしでお願いします', '不要です', 'しないでください', 'しません', 'やめてください', '断ります', '困ります', '結構です', '必要ないです', '必要はないです', 'いいえ結構です', 'はい、文字はダメです', 'はい、文字起こしは控えてください', 'はい、文字はなしでお願いします'].map((answer) => ({ answer, expected: 'REFUSAL' as const })),
-  ...['はい、録音はいいです', 'はい、録音だけで', 'はい、録音をお願いします', 'ええ、録音は大丈夫です', '録音して大丈夫です', 'はい、音声だけで', '録音ではなく文字だけ', 'ええと、どうでしょう', 'わかりません', 'ちょっと待ってください', 'そうですね', 'はいじゃない', '文字起こし以外は', '営業の話です', '録音も文字も'].map((answer) => ({ answer, expected: 'UNCLEAR' as const })),
+  ...[
+    'はい',
+    'ええ',
+    'うん',
+    'はい。',
+    'ええ！',
+    'うん？',
+    'はい  ',
+    ' ええ ',
+    'は い',
+    'は、い',
+    'はいはい',
+    'そうです',
+    'お願いします',
+    'お願いいたします',
+    'いいです',
+    '大丈夫です',
+    '文字起こしはいいです',
+    'はい、文字起こしはいいです',
+    'はい、文字もお願いします',
+    'はい、文字にして大丈夫です',
+    'はい、文字起こしをお願いします',
+    'ええ、文字をお願いします',
+    'うん、文字は大丈夫です',
+    'はい！お願いします',
+  ].map((answer) => ({ answer, expected: 'YES' as const })),
+  ...[
+    'いいえ',
+    'いえ',
+    'いや',
+    'だめ',
+    'ダメ',
+    '駄目です',
+    '嫌です',
+    '遠慮します',
+    '控えてください',
+    'なしでお願いします',
+    '不要です',
+    'しないでください',
+    'しません',
+    'やめてください',
+    '断ります',
+    '困ります',
+    '結構です',
+    '必要ないです',
+    '必要はないです',
+    'いいえ結構です',
+    'はい、文字はダメです',
+    'はい、文字起こしは控えてください',
+    'はい、文字はなしでお願いします',
+  ].map((answer) => ({ answer, expected: 'REFUSAL' as const })),
+  ...[
+    'はい、録音はいいです',
+    'はい、録音だけで',
+    'はい、録音をお願いします',
+    'ええ、録音は大丈夫です',
+    '録音して大丈夫です',
+    'はい、音声だけで',
+    '録音ではなく文字だけ',
+    'ええと、どうでしょう',
+    'わかりません',
+    'ちょっと待ってください',
+    'そうですね',
+    'はいじゃない',
+    '文字起こし以外は',
+    '営業の話です',
+    '録音も文字も',
+  ].map((answer) => ({ answer, expected: 'UNCLEAR' as const })),
 ];
 
 const expectedConsents = (stage: 'R' | 'T', expected: ConsentOutcome): Array<[string, boolean]> => {
   if (stage === 'R') {
-    if (expected === 'YES') return [['recording', true], ['transcript', true]];
+    if (expected === 'YES')
+      return [
+        ['recording', true],
+        ['transcript', true],
+      ];
     if (expected === 'REFUSAL') return [['recording', false]];
     return [];
   }
-  if (expected === 'YES') return [['recording', false], ['transcript', true]];
+  if (expected === 'YES')
+    return [
+      ['recording', false],
+      ['transcript', true],
+    ];
   return [['recording', false], ...(expected === 'REFUSAL' ? [['transcript', false] as [string, boolean]] : [])];
 };
 
@@ -206,7 +348,9 @@ describe.each(stageRReplyTable)('Stage R consent reply table', ({ answer, expect
     utterance(realtime, answer);
     await settle();
     expect(store.consents).toEqual(expectedConsents('R', expected));
-    expect(realtime.instructionsSent().at(-1)).toBe(expected === 'YES' ? askForQuestion : expected === 'REFUSAL' ? transcriptOnlyQuestion : firstQuestion);
+    expect(realtime.instructionsSent().at(-1)).toBe(
+      expected === 'YES' ? askForQuestion : expected === 'REFUSAL' ? transcriptOnlyQuestion : firstQuestion,
+    );
   });
 });
 
@@ -221,7 +365,9 @@ describe.each(stageTReplyTable)('Stage T consent reply table', ({ answer, expect
     utterance(realtime, answer);
     await settle();
     expect(store.consents).toEqual(expectedConsents('T', expected));
-    expect(realtime.instructionsSent().at(-1)).toBe(expected === 'YES' || expected === 'REFUSAL' ? askForQuestion : transcriptOnlyQuestion);
+    expect(realtime.instructionsSent().at(-1)).toBe(
+      expected === 'YES' || expected === 'REFUSAL' ? askForQuestion : transcriptOnlyQuestion,
+    );
   });
 });
 
@@ -274,7 +420,10 @@ describe('InquiryCallSession', () => {
     await settle();
     realtime.emit({ type: 'response.output_audio_transcript.done', transcript: '承知しました。' });
     await settle();
-    expect(store.consents).toEqual([['recording', true], ['transcript', true]]);
+    expect(store.consents).toEqual([
+      ['recording', true],
+      ['transcript', true],
+    ]);
     expect(store.audio).toHaveLength(1);
     expect(store.segments.map(({ speaker, text }) => ({ speaker, text }))).toEqual([
       { speaker: 'visitor', text: 'ご用件です' },
@@ -297,7 +446,10 @@ describe('InquiryCallSession', () => {
     await settle();
     realtime.emit({ type: 'response.output_audio_transcript.done', transcript: '承知しました。' });
     await settle();
-    expect(store.consents).toEqual([['recording', false], ['transcript', true]]);
+    expect(store.consents).toEqual([
+      ['recording', false],
+      ['transcript', true],
+    ]);
     expect(store.audio).toEqual([]);
     expect(store.segments.map(({ speaker, text }) => ({ speaker, text }))).toEqual([
       { speaker: 'visitor', text: 'ご用件です' },
@@ -317,7 +469,10 @@ describe('InquiryCallSession', () => {
     await session.handleSocketMessage(twilio.media());
     utterance(realtime, 'ご用件です');
     await settle();
-    expect(store.consents).toEqual([['recording', false], ['transcript', false]]);
+    expect(store.consents).toEqual([
+      ['recording', false],
+      ['transcript', false],
+    ]);
     expect(store.audio).toEqual([]);
     expect(store.segments).toEqual([]);
   });
@@ -335,7 +490,10 @@ describe('InquiryCallSession', () => {
     expect(realtime.instructionsSent().at(-1)).toBe(transcriptOnlyQuestion);
     utterance(realtime, 'はい');
     await settle();
-    expect(store.consents).toEqual([['recording', false], ['transcript', true]]);
+    expect(store.consents).toEqual([
+      ['recording', false],
+      ['transcript', true],
+    ]);
   });
 
   it('treats an unclear third reply as not consented and continues without storing', async () => {
@@ -365,7 +523,10 @@ describe('InquiryCallSession', () => {
     await startCall(first.session, first.realtime, first.twilio);
     utterance(first.realtime, answer);
     await settle();
-    expect(first.store.consents).toEqual([['recording', true], ['transcript', true]]);
+    expect(first.store.consents).toEqual([
+      ['recording', true],
+      ['transcript', true],
+    ]);
 
     const second = createSession();
     await startCall(second.session, second.realtime, second.twilio);
@@ -375,7 +536,10 @@ describe('InquiryCallSession', () => {
     await settle();
     utterance(second.realtime, answer);
     await settle();
-    expect(second.store.consents).toEqual([['recording', false], ['transcript', true]]);
+    expect(second.store.consents).toEqual([
+      ['recording', false],
+      ['transcript', true],
+    ]);
   });
 
   it('greets, then asks for recording and transcript consent as the first question when the line is open', async () => {
