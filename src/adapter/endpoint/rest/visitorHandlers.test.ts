@@ -279,7 +279,9 @@ describe('visitor answer from the documents', () => {
     ]);
     const events = parseEvents(await (await ask(app, '海外に拠点はありますか。')).text());
     const finished = events.at(-1)?.data as { message: { body: string }; handedOff: boolean };
-    expect(finished.message.body).toBe('担当者からご連絡します。メールアドレスか電話番号をお聞かせください。');
+    expect(finished.message.body).toBe(
+      'こちらではお答えできないため、担当者からご連絡します。メールアドレスか電話番号をお聞かせください。',
+    );
     expect(finished.handedOff).toBe(true);
   });
 
@@ -291,7 +293,8 @@ describe('visitor answer from the documents', () => {
     ]);
 
     const events = parseEvents(await (await ask(app, '文書にない質問です。')).text());
-    const fixedContactSentence = '担当者からご連絡します。メールアドレスか電話番号をお聞かせください。';
+    const fixedContactSentence =
+      'こちらではお答えできないため、担当者からご連絡します。メールアドレスか電話番号をお聞かせください。';
     expect(events.map((event) => event.event)).toEqual(['inquiry', 'answer-delta', 'answer-finished']);
     expect(
       events
@@ -314,7 +317,9 @@ describe('visitor answer from the documents', () => {
     const events = parseEvents(await (await ask(app, '別の情報は？')).text());
     const finished = events.at(-1)?.data as { message: { body: string; citedKnowledgeTitles: string[] } };
     expect(finished.message.citedKnowledgeTitles).toEqual([]);
-    expect(finished.message.body).toBe('担当者からご連絡します。メールアドレスか電話番号をお聞かせください。');
+    expect(finished.message.body).toBe(
+      'こちらではお答えできないため、担当者からご連絡します。メールアドレスか電話番号をお聞かせください。',
+    );
   });
 
   it('never gives a draft document as a citation', async () => {
@@ -324,6 +329,8 @@ describe('visitor answer from the documents', () => {
     ]);
     const events = parseEvents(await (await ask(app, '下書きは？')).text());
     const finished = events.at(-1)?.data as { message: { body: string } };
-    expect(finished.message.body).toBe('担当者からご連絡します。メールアドレスか電話番号をお聞かせください。');
+    expect(finished.message.body).toBe(
+      'こちらではお答えできないため、担当者からご連絡します。メールアドレスか電話番号をお聞かせください。',
+    );
   });
 });

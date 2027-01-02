@@ -18,7 +18,8 @@ import type { KnowledgeDocumentRepository } from '../adapter-interface/repositor
 import type { VisitorInquiryRepository } from '../adapter-interface/repository/VisitorInquiryRepository';
 import { inquiryHandoffStoredNotify } from '../visitor/InquiryHandoffStoredNotify';
 
-export const HANDOFF_SENTENCE = '担当者からご連絡します。メールアドレスか電話番号をお聞かせください。';
+export const HANDOFF_SENTENCE =
+  'こちらではお答えできないため、担当者からご連絡します。メールアドレスか電話番号をお聞かせください。';
 
 export const ANSWER_TIME_LIMIT_MS = 30_000;
 

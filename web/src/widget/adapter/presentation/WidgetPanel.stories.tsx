@@ -12,7 +12,8 @@ const widget: VisitorWidgetDto = {
   acceptingState: 'accepting',
 };
 
-const HANDOFF_SENTENCE = '担当者からご連絡します。メールアドレスか電話番号をお聞かせください。';
+const HANDOFF_SENTENCE =
+  'こちらではお答えできないため、担当者からご連絡します。メールアドレスか電話番号をお聞かせください。';
 
 const meta = {
   title: 'widget/WidgetPanel',

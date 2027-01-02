@@ -31,7 +31,11 @@ test('released golden path hands off a visitor inquiry and opens settings', asyn
   await expect(visitor.getByText('株式会社星砂ラボ', { exact: true })).toBeVisible();
   await visitor.getByLabel('質問を入力').fill('受付時間を教えてください');
   await visitor.getByRole('button', { name: '送信' }).click();
-  await expect(visitor.getByText('担当者からご連絡します。メールアドレスか電話番号をお聞かせください。')).toBeVisible();
+  await expect(
+    visitor.getByText(
+      'こちらではお答えできないため、担当者からご連絡します。メールアドレスか電話番号をお聞かせください。',
+    ),
+  ).toBeVisible();
   const handoffForm = visitor.locator('form').filter({ has: visitor.getByLabel('メールアドレスか電話番号') });
   await handoffForm.getByLabel('メールアドレスか電話番号').fill('visitor@example.com');
   await handoffForm.getByRole('button', { name: '送信' }).click();
