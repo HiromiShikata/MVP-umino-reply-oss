@@ -22,7 +22,7 @@ const createDatabase = (): DatabaseSync => {
   db.exec(`
     INSERT INTO knowledge_documents (id, tenant_id, organization_id, title, body, source_url, status, updated_at, answer_audience) VALUES
       ('doc-everyone', 'tenant-sample', NULL, '公開', 'body', NULL, 'published', '2026-12-28T00:00:00.000Z', 'everyone'),
-      ('doc-limited', 'tenant-sample', NULL, '限定', 'secret', NULL, 'published', '2026-12-28T00:00:00.000Z', 'limited'),
+      ('doc-limited', 'tenant-sample', NULL, '限定', 'secret', NULL, 'published', '2026-12-28T00:00:00.000Z', 'industries'),
       ('doc-draft', 'tenant-sample', NULL, '下書き', 'draft', NULL, 'draft', '2026-12-28T00:00:00.000Z', 'everyone');
   `);
   return db;

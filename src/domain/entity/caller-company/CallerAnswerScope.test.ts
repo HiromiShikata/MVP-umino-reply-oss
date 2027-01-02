@@ -19,21 +19,21 @@ const limitedToCompany: AnswerableDocument = {
   tenantId: TENANT,
   title: '会社限定',
   body: 'company',
-  audience: { kind: 'limited', callerCompanyIds: ['company-a'], industryIds: [], answersToClaimedIndustry: false },
+  audience: { kind: 'caller_companies', callerCompanyIds: ['company-a'] },
 };
 const limitedToIndustry: AnswerableDocument = {
   id: 'doc-industry',
   tenantId: TENANT,
   title: '業種限定',
   body: 'industry',
-  audience: { kind: 'limited', callerCompanyIds: [], industryIds: ['industry-x'], answersToClaimedIndustry: false },
+  audience: { kind: 'industries', industryIds: ['industry-x'], answersToClaimedIndustry: false },
 };
 const limitedClaimedIndustry: AnswerableDocument = {
   id: 'doc-claimed',
   tenantId: TENANT,
   title: '名乗った業種',
   body: 'claimed',
-  audience: { kind: 'limited', callerCompanyIds: [], industryIds: ['industry-y'], answersToClaimedIndustry: true },
+  audience: { kind: 'industries', industryIds: ['industry-y'], answersToClaimedIndustry: true },
 };
 const otherTenantEveryone: AnswerableDocument = {
   ...everyone,
@@ -55,7 +55,11 @@ const idsOf = (input: CallerAnswerScopeInput): string[] => selectAnswerableDocum
 
 describe('selectAnswerableDocuments', () => {
   it.each([
-    ['registered number matches the company', { ...baseInput }, ['doc-everyone', 'doc-company', 'doc-industry']],
+    [
+      'registered number matches the company and industry',
+      { ...baseInput },
+      ['doc-everyone', 'doc-company', 'doc-industry'],
+    ],
     ['withheld number gets only everyone documents', { ...baseInput, callerPhoneNumber: null }, ['doc-everyone']],
     [
       'unregistered number gets only everyone documents',
@@ -63,14 +67,14 @@ describe('selectAnswerableDocuments', () => {
       ['doc-everyone'],
     ],
     [
-      'claimed industry alone does not open limited documents for an unregistered number',
+      'claimed industry alone does not open limited documents when the opt-in is off',
       { ...baseInput, callerPhoneNumber: UNREGISTERED_PHONE, claimedIndustryId: 'industry-y' },
       ['doc-everyone'],
     ],
     [
-      'claimed industry opens a flagged document for a registered company',
-      { ...baseInput, claimedIndustryId: 'industry-y' },
-      ['doc-everyone', 'doc-company', 'doc-industry', 'doc-claimed'],
+      'claimed industry opens an opted-in industry document even when the number is unregistered',
+      { ...baseInput, callerPhoneNumber: UNREGISTERED_PHONE, claimedIndustryId: 'industry-y' },
+      ['doc-everyone', 'doc-claimed'],
     ],
     [
       'claimed industry does not open a document whose flag is off',

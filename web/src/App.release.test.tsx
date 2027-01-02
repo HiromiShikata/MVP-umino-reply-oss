@@ -92,4 +92,37 @@ describe('application inquiry service release states', () => {
     screen.getByRole('button', { name: /再試行/ }).click();
     await waitFor(() => expect(screen.getByRole('heading', { name: '準備中' })).toBeTruthy());
   });
+
+  it('shows caller company and industry navigation only when phone reception is released', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request) => {
+        const path = String(input);
+        if (path.includes('/service-release'))
+          return Response.json({ inquiryServiceState: 'released', phoneReceptionState: 'released' });
+        if (path.includes('/session'))
+          return Response.json({ user: { ...user, permissions: ['KnowledgeManagement'] } });
+        return Response.json({ industries: [], callerCompanies: [], knowledgeDocuments: [] });
+      }),
+    );
+    window.history.pushState({}, '', '/caller-companies');
+    render(<App />);
+    expect(await screen.findByRole('link', { name: '会社と業種' })).toBeTruthy();
+
+    cleanup();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request) => {
+        if (String(input).includes('/service-release'))
+          return Response.json({ inquiryServiceState: 'released', phoneReceptionState: 'unreleased' });
+        if (String(input).includes('/session'))
+          return Response.json({ user: { ...user, permissions: ['KnowledgeManagement'] } });
+        return Response.json({});
+      }),
+    );
+    window.history.pushState({}, '', '/caller-companies');
+    render(<App />);
+    await screen.findByRole('heading', { name: '準備中' });
+    expect(screen.queryByRole('link', { name: '会社と業種' })).toBeNull();
+  });
 });
