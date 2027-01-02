@@ -156,9 +156,9 @@ describe('application inquiry service release states', () => {
     window.history.pushState({}, '', '/caller-companies');
     render(<App />);
     expect(await screen.findByText('Blue Comet')).toBeTruthy();
-    expect(screen.getByText('+81312340000')).toBeTruthy();
-    expect(screen.getByText('+81312340001')).toBeTruthy();
-    expect(screen.getByText('Fictional Retail')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /追加|編集|削除/ })).toBeTruthy();
+    expect(await screen.findByText('+81312340000')).toBeTruthy();
+    expect(await screen.findByText('+81312340001')).toBeTruthy();
+    expect(await screen.findByText('Fictional Retail')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /追加|編集|削除/ })).toBeTruthy();
   });
 });
