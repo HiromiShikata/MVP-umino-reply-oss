@@ -50,6 +50,8 @@ const dev = spawn(
     '--var',
     `INQUIRY_SERVICE_STATE:${state}`,
     '--var',
+    `PHONE_RECEPTION_STATE:${state}`,
+    '--var',
     'OPENAI_BASE_URL:http://127.0.0.1:9',
   ],
   { cwd: root, detached: true, stdio: 'inherit' },
