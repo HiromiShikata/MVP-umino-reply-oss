@@ -11,8 +11,8 @@ export const ShellFrame = ({
   readonly overlays?: ReactNode;
   readonly children: ReactNode;
 }) => (
-  <div className="grid min-h-screen grid-rows-[64px_1fr] sm:grid-cols-[183px_1fr]">
-    <div className="sm:col-span-2">{header}</div>
+  <div className="grid min-h-screen grid-cols-[minmax(0,1fr)] grid-rows-[64px_1fr] sm:grid-cols-[183px_minmax(0,1fr)]">
+    <div className="min-w-0 sm:col-span-2">{header}</div>
     {side}
     <main className="min-w-0 p-4 pb-24 sm:p-8 sm:pb-8">{children}</main>
     {overlays}

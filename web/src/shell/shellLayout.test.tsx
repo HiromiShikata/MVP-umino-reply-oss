@@ -43,7 +43,7 @@ describe('application shell layout', () => {
     const { container } = renderSignedInShell();
     const shellRoot = container.firstElementChild as HTMLElement | null;
     expect(shellRoot).not.toBeNull();
-    expect(shellRoot?.className).toContain('sm:grid-cols-[183px_1fr]');
+    expect(shellRoot?.className).toContain('sm:grid-cols-[183px_minmax(0,1fr)]');
   });
 
   it("shows the signed-in person's displayName in the header user menu trigger, not roleName", () => {
