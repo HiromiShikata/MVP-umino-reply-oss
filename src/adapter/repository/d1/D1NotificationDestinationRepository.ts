@@ -43,10 +43,10 @@ export const d1NotificationDestinationRepository = (sql: SqlClient): Notificatio
     );
     return row === null ? null : entity(row);
   },
-  async findSecret(destinationId) {
+  async findSecret({ tenantId, destinationId }) {
     const row = await sql.first<{ webhook_url_encrypted: string | null }>(
-      'SELECT webhook_url_encrypted FROM notification_destinations WHERE id = ?',
-      [destinationId],
+      'SELECT webhook_url_encrypted FROM notification_destinations WHERE tenant_id = ? AND id = ?',
+      [tenantId, destinationId],
     );
     return row?.webhook_url_encrypted ?? null;
   },

@@ -531,7 +531,7 @@ export const API_V1_ENDPOINTS: readonly EndpointDefinition[] = [
     screens: [11],
     implemented: true,
     request: 'NotificationDestinationCreateRequest',
-    response: 'NotificationDestinationDto',
+    response: 'NotificationDestinationResponse',
   },
   {
     id: 'notificationDestination.state.update',
@@ -541,7 +541,7 @@ export const API_V1_ENDPOINTS: readonly EndpointDefinition[] = [
     screens: [11],
     implemented: true,
     request: 'NotificationDestinationStateRequest',
-    response: 'NotificationDestinationDto',
+    response: 'NotificationDestinationResponse',
   },
   {
     id: 'notificationDestination.test',

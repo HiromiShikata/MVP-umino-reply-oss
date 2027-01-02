@@ -3,6 +3,7 @@ import { effectivePhoneLineModes } from '../../../domain/policy/PhoneLineModeSel
 import { isWithinReceptionHours } from '../../../domain/policy/ReceptionHours';
 import type { CallEndedNotifier } from '../../../domain/usecase/adapter-interface/CallEndedNotifier';
 import { webCryptoRuntime } from '../../crypto/WebCryptoRuntime';
+import { recordRepeatedOperatorError } from '../../mail/OperatorErrorMail';
 import { d1CallEndedNotifier } from '../../notification/d1CallEndedNotifier';
 import {
   buildRealtimeSessionUpdate,
@@ -25,6 +26,8 @@ import { parseMediaStreamPath } from './mediaStreamToken';
 import { DEFAULT_OPENAI_BASE_URL, DEFAULT_REALTIME_MODEL, type PhoneEnv } from './PhoneEnv';
 import { phoneAnswerFailureReporter } from './phoneAnswerFailureReport';
 import { phoneHandoffNotifier } from './phoneHandoffNotifier';
+
+const CALL_NOTIFICATION_FAILED_KIND = 'Call notification failed';
 
 export class InquiryCallSessionDurableObject {
   constructor(
@@ -65,7 +68,16 @@ export class InquiryCallSessionDurableObject {
     const realtime = new OpenAiRealtimeConnection({ socket: realtimeSocket });
     const modes = effectivePhoneLineModes(phoneReceptionStateOf(this.env.PHONE_RECEPTION_STATE ?? null), line);
     const phoneReleased = phoneReceptionStateOf(this.env.PHONE_RECEPTION_STATE ?? null) === 'released';
-    const callEndedNotifier = phoneReleased ? d1CallEndedNotifier({ sql, runtime }) : noopCallEndedNotifier;
+    const reportCallNotificationFailure = async (error: unknown) => {
+      try {
+        await recordRepeatedOperatorError({ sql, runtime, kind: CALL_NOTIFICATION_FAILED_KIND, error });
+      } catch (reportError) {
+        console.error(reportError instanceof Error ? reportError.name : typeof reportError);
+      }
+    };
+    const callEndedNotifier = phoneReleased
+      ? d1CallEndedNotifier({ sql, runtime, reportUnexpectedError: reportCallNotificationFailure })
+      : noopCallEndedNotifier;
     const companyName = profile?.companyName ?? tenant.companyName;
     const clock = () => new Date().toISOString();
     const storeDeps = {

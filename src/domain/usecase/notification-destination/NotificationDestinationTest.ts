@@ -34,7 +34,7 @@ export const notificationDestinationTest =
       } else if (deps.webhookKey === undefined || deps.webhookKey.length < 32)
         return { delivered: false, failure: 'webhook_unreadable' };
       else {
-        const encrypted = await deps.repository.findSecret(destination.id);
+        const encrypted = await deps.repository.findSecret({ tenantId: input.tenantId, destinationId: destination.id });
         if (encrypted === null) return { delivered: false, failure: 'webhook_unreadable' };
         const url = await deps.crypto.decrypt(deps.webhookKey, encrypted);
         await deps.sender.send({ url, text: '通知先の試し送り', fetch: deps.fetch });

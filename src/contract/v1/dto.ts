@@ -22,6 +22,22 @@ export interface NotificationDestinationListResponse {
   readonly destinations: readonly NotificationDestinationDto[];
   readonly webhookRegistrationAvailable: boolean;
 }
+export interface NotificationDestinationCreateRequest {
+  readonly kind: NotificationDestinationKindDto;
+  readonly name: string;
+  readonly emailAddress?: string;
+  readonly webhookUrl?: string;
+}
+export interface NotificationDestinationStateRequest {
+  readonly state: 'active' | 'stopped';
+}
+export interface NotificationDestinationResponse {
+  readonly destination: NotificationDestinationDto;
+}
+export interface NotificationDestinationTestResponse {
+  readonly delivered: boolean;
+  readonly failure: string | null;
+}
 export interface NotificationDeliveryDto {
   readonly id: string;
   readonly callId: string;

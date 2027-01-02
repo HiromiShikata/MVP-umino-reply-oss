@@ -23,7 +23,7 @@ export const notificationDeliveryDispatch =
   }) =>
   async (): Promise<void> => {
     const rows = await deps.repository.listDue(deps.runtime.nowIso());
-    await Promise.all(
+    const settled = await Promise.allSettled(
       rows.map(async (row) => {
         const now = deps.runtime.nowIso();
         const claimed = await deps.repository.claim({
@@ -78,4 +78,13 @@ export const notificationDeliveryDispatch =
           });
       }),
     );
+    const errors = settled.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []));
+    if (errors.length > 0) {
+      throw new AggregateError(
+        errors,
+        `Notification delivery dispatch failed: ${errors
+          .map((error) => (error instanceof Error ? error.message : String(error)))
+          .join('; ')}`,
+      );
+    }
   };

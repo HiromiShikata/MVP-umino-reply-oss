@@ -6,7 +6,7 @@ import type {
 export interface NotificationDestinationRepository {
   list(tenantId: string): Promise<NotificationDestination[]>;
   find(input: { tenantId: string; destinationId: string }): Promise<NotificationDestination | null>;
-  findSecret(destinationId: string): Promise<string | null>;
+  findSecret(input: { tenantId: string; destinationId: string }): Promise<string | null>;
   create(input: { destination: NotificationDestination; webhookUrl: string | null }): Promise<void>;
   updateState(input: {
     tenantId: string;
