@@ -846,8 +846,7 @@ const execute = async (item) => {
         ? readFileSync(join(logDirectory, 'speed-result.txt'), 'utf8').trim()
         : undefined
       : undefined;
-  const contract =
-    speedP90 === undefined ? undefined : speedResult(Number(speedP90), { answeredByStandIn: aiBaseUrl === undefined });
+  const contract = speedP90 === undefined ? undefined : speedResult(Number(speedP90));
   const itemDetail = contract?.detail ?? standInDetail(item.name, detail);
   const itemStatus = contract === undefined ? status : status === 'FAIL' ? 'FAIL' : contract.status;
   results.set(item.name, { status: itemStatus, detail: itemDetail, log: outcome.log, seconds: outcome.seconds });
