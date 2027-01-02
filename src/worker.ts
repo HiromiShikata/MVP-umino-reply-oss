@@ -180,21 +180,25 @@ const runScheduled = async (controller: ScheduledController, env: Env, ctx?: Exe
       runtime: webCryptoRuntime(),
     });
     if (phoneReceptionStateOf(env.PHONE_RECEPTION_STATE ?? null) === 'released') {
-      await deliverDueNotifications({
-        sql: d1SqlClient(env.DB),
-        runtime: webCryptoRuntime(),
-        mail: mailDelivery({
-          email: env.EMAIL,
-          from: env.MAIL_FROM,
-          publicBaseUrl: env.PUBLIC_BASE_URL,
+      try {
+        await deliverDueNotifications({
           sql: d1SqlClient(env.DB),
           runtime: webCryptoRuntime(),
-          operatorErrorTo: env.OPERATOR_ERROR_MAIL_TO,
-        }).mail,
-        fetch,
-        webhookKey: env.NOTIFICATION_WEBHOOK_KEY,
-        publicBaseUrl: env.PUBLIC_BASE_URL,
-      });
+          mail: mailDelivery({
+            email: env.EMAIL,
+            from: env.MAIL_FROM,
+            publicBaseUrl: env.PUBLIC_BASE_URL,
+            sql: d1SqlClient(env.DB),
+            runtime: webCryptoRuntime(),
+            operatorErrorTo: env.OPERATOR_ERROR_MAIL_TO,
+          }).mail,
+          fetch,
+          webhookKey: env.NOTIFICATION_WEBHOOK_KEY,
+          publicBaseUrl: env.PUBLIC_BASE_URL,
+        });
+      } catch (error) {
+        await reportOperatorError(env, 'notification delivery failed', error);
+      }
     }
     await mailDelivery({
       email: env.EMAIL,

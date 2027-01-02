@@ -1,6 +1,4 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { apiRequest } from '../../shared/api/apiClient';
 import type { SettingsResource } from '../repository/useSettingsResource';
 
 const TABS: readonly { readonly resource: SettingsResource; readonly label: string }[] = [
@@ -11,16 +9,16 @@ const TABS: readonly { readonly resource: SettingsResource; readonly label: stri
   { resource: 'notifications', label: '通知先' },
 ];
 
-export const SettingsTabs = ({ active }: { readonly active: SettingsResource }) => {
-  const [released, setReleased] = useState(false);
-  useEffect(() => {
-    void apiRequest<{ phoneReceptionState: string }>('GET', '/service-release').then((result) => {
-      if (result.ok) setReleased(result.data.phoneReceptionState === 'released');
-    });
-  }, []);
+export const SettingsTabs = ({
+  active,
+  phoneReceptionReleased,
+}: {
+  readonly active: SettingsResource;
+  readonly phoneReceptionReleased: boolean;
+}) => {
   return (
     <nav aria-label="設定" className="flex gap-2 border-b border-line">
-      {TABS.filter((tab) => tab.resource !== 'notifications' || released).map((tab) => (
+      {TABS.filter((tab) => tab.resource !== 'notifications' || phoneReceptionReleased).map((tab) => (
         <Link
           key={tab.resource}
           to={`/settings/${tab.resource}`}

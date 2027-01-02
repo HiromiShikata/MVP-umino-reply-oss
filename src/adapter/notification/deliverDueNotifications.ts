@@ -3,6 +3,7 @@ import { nextNotificationAttemptAt } from '../../domain/policy/NotificationRetry
 import type { MailPort } from '../../domain/usecase/adapter-interface/MailPort';
 import type { RuntimePort } from '../../domain/usecase/adapter-interface/RuntimePort';
 import type { SqlClient } from '../repository/SqlClient';
+import { notificationEmailSender, notificationSender } from './notificationSender';
 import { decryptWebhookUrl } from './notificationWebhookCrypto';
 
 type DeliveryRow = {
@@ -23,30 +24,6 @@ type DeliveryRow = {
   caller_phone_number: string | null;
   started_at: string;
 };
-const activeDeliveries = new Set<string>();
-const escapeSlack = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const textRun = (text: string) => ({ type: 'TextRun', text });
-const utf8Cap = (value: string, bytes: number) => {
-  const encoded = new TextEncoder().encode(value);
-  return encoded.length <= bytes ? value : new TextDecoder().decode(encoded.slice(0, bytes));
-};
-
-const teamsBody = (text: string) => ({
-  type: 'message',
-  attachments: [
-    {
-      contentType: 'application/vnd.microsoft.card.adaptive',
-      contentUrl: null,
-      content: {
-        $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
-        type: 'AdaptiveCard',
-        version: '1.2',
-        body: [{ type: 'RichTextBlock', inlines: text.split('\n').map(textRun) }],
-      },
-    },
-  ],
-});
-
 export const deliverDueNotifications = async (deps: {
   sql: SqlClient;
   runtime: RuntimePort;
@@ -62,14 +39,18 @@ export const deliverDueNotifications = async (deps: {
      FROM notification_deliveries d JOIN notification_destinations n ON n.id = d.destination_id
      JOIN inquiry_calls c ON c.id = d.inquiry_call_id LEFT JOIN inquiry_call_receptions r ON r.inquiry_call_id = c.id
      WHERE d.state = 'pending' AND n.state IN ('active', 'stopped') AND (d.next_attempt_at IS NULL OR d.next_attempt_at <= ?)
-     ORDER BY d.created_at, d.id`,
+     ORDER BY d.created_at, d.id LIMIT 100`,
     [deps.runtime.nowIso()],
   );
   await Promise.all(
     rows.map(async (row) => {
-      if (activeDeliveries.has(row.id)) return;
-      activeDeliveries.add(row.id);
-      try {
+      const lease = new Date(Date.parse(deps.runtime.nowIso()) + 5 * 60 * 1000).toISOString();
+      const claimed = await deps.sql.all<{ id: string }>(
+        "UPDATE notification_deliveries SET next_attempt_at = ? WHERE id = ? AND state = 'pending' AND (next_attempt_at IS NULL OR next_attempt_at <= ?) RETURNING id",
+        [lease, row.id, deps.runtime.nowIso()],
+      );
+      if (claimed.length === 0) return;
+      {
         if (row.state === 'stopped') {
           await deps.sql.run(
             "UPDATE notification_deliveries SET state = 'failed', failure = 'destination_stopped', updated_at = ? WHERE id = ? AND state = 'pending'",
@@ -90,13 +71,7 @@ export const deliverDueNotifications = async (deps: {
         try {
           if (row.destination_kind === 'email') {
             if (row.email_address === null) failure = 'mail_error';
-            else
-              await deps.mail.send({
-                kind: 'callNotification',
-                to: row.email_address,
-                subject: message.subject,
-                body: message.text,
-              });
+            else await notificationEmailSender(deps.mail).send(row.email_address, message.subject, message.text);
           } else if (
             deps.webhookKey === undefined ||
             deps.webhookKey.length < 32 ||
@@ -105,29 +80,17 @@ export const deliverDueNotifications = async (deps: {
             failure = 'webhook_unreadable';
           } else {
             const url = await decryptWebhookUrl(deps.webhookKey, row.webhook_url_encrypted);
-            const text = row.destination_kind === 'slack' ? escapeSlack(message.text) : message.text;
-            const body =
-              row.destination_kind === 'slack'
-                ? { text, mrkdwn: false }
-                : row.destination_kind === 'google_chat'
-                  ? { text: utf8Cap(text, 32000) }
-                  : teamsBody(utf8Cap(text, 28 * 1024));
-            const response = await deps.fetch(url, {
-              method: 'POST',
-              redirect: 'manual',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify(body),
-              signal: AbortSignal.timeout(10_000),
-            });
-            if (!response.ok) failure = `http_${response.status}`;
+            await notificationSender(row.destination_kind).send({ url, text: message.text, fetch: deps.fetch });
           }
         } catch (error) {
           failure =
             row.destination_kind === 'email'
               ? 'mail_error'
-              : error instanceof DOMException && error.name === 'OperationError'
-                ? 'webhook_unreadable'
-                : 'network_error';
+              : error instanceof Error && error.message.startsWith('http_')
+                ? error.message
+                : error instanceof DOMException && error.name === 'OperationError'
+                  ? 'webhook_unreadable'
+                  : 'network_error';
         }
         const attemptCount = row.attempt_count + 1;
         if (failure === null)
@@ -147,8 +110,6 @@ export const deliverDueNotifications = async (deps: {
               row.id,
             ],
           );
-      } finally {
-        activeDeliveries.delete(row.id);
       }
     }),
   );

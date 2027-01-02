@@ -35,9 +35,7 @@ export const callNotificationMessage = (input: {
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
-  })
-    .format(new Date(input.startedAt))
-    .replace(' ', ' ');
+  }).format(new Date(input.startedAt));
   return {
     subject: `電話受付: ${value(input.companyName)}`,
     text: [

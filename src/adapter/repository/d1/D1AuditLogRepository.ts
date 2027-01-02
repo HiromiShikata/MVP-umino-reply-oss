@@ -46,6 +46,7 @@ export const d1AuditLogRepository = (sql: SqlClient): AuditLogRepository => ({
                   WHEN a.target_type = 'bot_profile' THEN (SELECT bot_name FROM bot_profiles WHERE tenant_id = a.target_id)
                   WHEN a.target_type = 'phone_line' THEN (SELECT phone_number FROM phone_lines WHERE id = a.target_id)
                   WHEN a.target_type = 'web_widget' THEN (SELECT site_code FROM web_widgets WHERE id = a.target_id)
+                  WHEN a.target_type = 'notification_destination' THEN (SELECT name FROM notification_destinations WHERE id = a.target_id)
                   WHEN a.target_type IN ('directory_import', 'directoryImport') THEN (SELECT CASE kind WHEN 'users' THEN '利用者の一括登録' ELSE '組織の一括登録' END FROM directory_imports WHERE id = a.target_id)
                   WHEN a.target_type = 'invitation' THEN (SELECT email FROM invitations WHERE id = a.target_id)
                 END) END AS target_name

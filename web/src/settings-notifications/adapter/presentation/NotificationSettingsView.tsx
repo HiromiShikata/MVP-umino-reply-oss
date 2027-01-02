@@ -1,26 +1,7 @@
 import { useState } from 'react';
+import type { NotificationDeliveryDto, NotificationDestinationDto } from '../../domain/NotificationSettings';
 
-export type NotificationDestinationDto = {
-  id: string;
-  kind: 'email' | 'slack' | 'teams' | 'google_chat';
-  name: string;
-  emailAddress: string | null;
-  webhookUrlTail: string | null;
-  state: 'active' | 'stopped';
-  createdAt: string;
-};
-export type NotificationDeliveryDto = {
-  id: string;
-  callId: string;
-  destinationId: string;
-  destinationName: string;
-  destinationKind: NotificationDestinationDto['kind'];
-  state: 'pending' | 'delivered' | 'failed';
-  attemptCount: number;
-  failure: string | null;
-  callStartedAt: string;
-  updatedAt: string;
-};
+export type { NotificationDeliveryDto, NotificationDestinationDto } from '../../domain/NotificationSettings';
 export const NotificationSettingsView = (props: {
   destinations: NotificationDestinationDto[];
   deliveries: NotificationDeliveryDto[];
