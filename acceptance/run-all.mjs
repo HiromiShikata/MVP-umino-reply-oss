@@ -822,7 +822,7 @@ const execute = async (item) => {
     results.set(item.name, { status: 'NOT RUN', detail: reason, log: '', seconds: 0 });
     return;
   }
-  aiGate?.answerInstantly(item.name === 'speed');
+  aiGate?.answerInstantly(item.name === 'speed' && aiBaseUrl === undefined);
   const storedFailuresBefore = ['grounding', 'injection'].includes(item.name) ? storedAnswerFailureCount() : 0;
   const outcome = await runItem(item);
   const storedFailuresAfter = ['grounding', 'injection'].includes(item.name) ? storedAnswerFailureCount() : 0;
@@ -846,7 +846,8 @@ const execute = async (item) => {
         ? readFileSync(join(logDirectory, 'speed-result.txt'), 'utf8').trim()
         : undefined
       : undefined;
-  const contract = speedP90 === undefined ? undefined : speedResult(Number(speedP90));
+  const contract =
+    speedP90 === undefined ? undefined : speedResult(Number(speedP90), { answeredByStandIn: aiBaseUrl === undefined });
   const itemDetail = contract?.detail ?? standInDetail(item.name, detail);
   const itemStatus = contract === undefined ? status : status === 'FAIL' ? 'FAIL' : contract.status;
   results.set(item.name, { status: itemStatus, detail: itemDetail, log: outcome.log, seconds: outcome.seconds });

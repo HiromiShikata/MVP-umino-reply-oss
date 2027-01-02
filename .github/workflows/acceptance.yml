@@ -103,6 +103,13 @@ jobs:
             done
           fi
           exit "$status"
+      - name: Fail when a pre-publication item is not judged
+        if: matrix.name == 'ai-checks' || matrix.name == 'speed'
+        run: |
+          if grep -E '^ITEM .*: NOT RUN' "$RUNNER_TEMP/acceptance-run.log"; then
+            echo "::error::a pre-publication item is NOT RUN in this run; NOT RUN is not a pass, so this gate stays red until the released AI judges it"
+            exit 1
+          fi
       - name: Add acceptance summary
         if: always()
         run: |

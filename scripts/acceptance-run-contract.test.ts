@@ -1,31 +1,24 @@
 import { describe, expect, it } from 'vitest';
 
 describe('acceptance runner contract decisions', () => {
-  it('passes speed within budget and fails speed over budget', async () => {
+  it('never passes speed when the AI answered from the stand-in, and judges it against the budget when the released AI answered', async () => {
     const { speedResult } = await import('../acceptance/run-contract.mjs');
     const cases = [
-      {
-        p90: 1999,
-        expectedStatus: 'PASS',
-        detailPrefix: "product's own time: web first characters p90=1999 ms of 2000 ms",
-      },
-      {
-        p90: 2000,
-        expectedStatus: 'PASS',
-        detailPrefix: "product's own time: web first characters p90=2000 ms of 2000 ms",
-      },
-      {
-        p90: 2001,
-        expectedStatus: 'FAIL',
-        detailPrefix: "product's own time: web first characters p90=2001 ms of 2000 ms",
-      },
-      { p90: 0, expectedStatus: 'PASS', detailPrefix: "product's own time: web first characters p90=0 ms of 2000 ms" },
+      { p90: 0, answeredByStandIn: true, expectedStatus: 'NOT RUN' },
+      { p90: 1999, answeredByStandIn: true, expectedStatus: 'NOT RUN' },
+      { p90: 2000, answeredByStandIn: true, expectedStatus: 'NOT RUN' },
+      { p90: 1999, answeredByStandIn: false, expectedStatus: 'PASS' },
+      { p90: 2000, answeredByStandIn: false, expectedStatus: 'PASS' },
+      { p90: 2001, answeredByStandIn: false, expectedStatus: 'FAIL' },
+      { p90: 0, answeredByStandIn: false, expectedStatus: 'PASS' },
     ];
 
     for (const testCase of cases) {
-      const result = speedResult(testCase.p90);
+      const result = speedResult(testCase.p90, { answeredByStandIn: testCase.answeredByStandIn });
       expect(result.status).toBe(testCase.expectedStatus);
-      expect(result.detail.startsWith(testCase.detailPrefix)).toBe(true);
+      expect(
+        result.detail.startsWith(`product's own time: web first characters p90=${testCase.p90} ms of 2000 ms`),
+      ).toBe(true);
     }
   });
 

@@ -1,4 +1,7 @@
-export declare const speedResult: (p90: number) => { readonly status: 'NOT RUN' | 'FAIL'; readonly detail: string };
+export declare const speedResult: (
+  p90: number,
+  options: { readonly answeredByStandIn: boolean },
+) => { readonly status: 'NOT RUN' | 'PASS' | 'FAIL'; readonly detail: string };
 export declare const answerFailureCount: (input: {
   readonly logFailures: number;
   readonly storedFailuresBefore: number;
