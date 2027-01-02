@@ -158,7 +158,9 @@ describe('application inquiry service release states', () => {
     expect(await screen.findByText('Blue Comet')).toBeTruthy();
     expect(await screen.findByText('+81312340000')).toBeTruthy();
     expect(await screen.findByText('+81312340001')).toBeTruthy();
-    expect(await screen.findByText('Fictional Retail')).toBeTruthy();
-    expect(await screen.findByRole('button', { name: /追加|編集|削除/ })).toBeTruthy();
+    expect(await screen.findByText(/Fictional Retail/)).toBeTruthy();
+    expect(await screen.findByRole('button', { name: '会社を追加' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: '編集' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: '削除' })).toBeTruthy();
   });
 });
