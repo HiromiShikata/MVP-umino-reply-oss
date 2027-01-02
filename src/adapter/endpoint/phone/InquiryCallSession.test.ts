@@ -272,7 +272,7 @@ describe('InquiryCallSession', () => {
     expect(realtime.instructionsSent().at(-1)).toBe(askForQuestion);
   });
 
-  it('repeats the transcript question for an unclear answer, then keeps waiting for a yes or no', async () => {
+  it('repeats the transcript question for an unclear answer, then accepts a later yes', async () => {
     const { session, realtime, store, twilio } = createSession();
     await startCall(session, realtime, twilio);
     utterance(realtime, 'いいえ');
@@ -926,5 +926,175 @@ describe('InquiryCallSession AI usage accounting', () => {
     realtime.emit({ type: 'response.done', response });
     await settle();
     expect(store.recordedAiCosts).toEqual([response.status === 'cancelled' ? 4 * 4800 + 5 * 3600 : 2 * 600 + 3 * 9600]);
+  });
+});
+
+const replyToEach = async (realtime: RealtimeFake, replies: string[]) => {
+  for (const reply of replies) {
+    utterance(realtime, reply);
+    await settle();
+    realtime.emit({ type: 'response.done' });
+    await settle();
+  }
+};
+
+describe('consent question ask limit', () => {
+  it('grants the question when the caller says yes on the 2nd or 3rd reply', async () => {
+    const recordingThenYesOn2nd = ['うーん', 'はい'];
+    const recordingThenYesOn3rd = ['うーん', 'ええと', 'はい'];
+    const transcriptThenYesOn2nd = ['いいえ', 'うーん', 'はい'];
+    const transcriptThenYesOn3rd = ['いいえ', 'うーん', 'ええと', 'はい'];
+    const cases = [
+      {
+        name: 'recording question, yes on the 2nd reply',
+        replies: recordingThenYesOn2nd,
+        consents: [
+          ['recording', true],
+          ['transcript', true],
+        ],
+        instructions: [`${greeting}${firstQuestion}`, firstQuestion, askForQuestion],
+      },
+      {
+        name: 'recording question, yes on the 3rd reply',
+        replies: recordingThenYesOn3rd,
+        consents: [
+          ['recording', true],
+          ['transcript', true],
+        ],
+        instructions: [`${greeting}${firstQuestion}`, firstQuestion, firstQuestion, askForQuestion],
+      },
+      {
+        name: 'transcript question, yes on the 2nd reply',
+        replies: transcriptThenYesOn2nd,
+        consents: [
+          ['recording', false],
+          ['transcript', true],
+        ],
+        instructions: [`${greeting}${firstQuestion}`, transcriptOnlyQuestion, transcriptOnlyQuestion, askForQuestion],
+      },
+      {
+        name: 'transcript question, yes on the 3rd reply',
+        replies: transcriptThenYesOn3rd,
+        consents: [
+          ['recording', false],
+          ['transcript', true],
+        ],
+        instructions: [
+          `${greeting}${firstQuestion}`,
+          transcriptOnlyQuestion,
+          transcriptOnlyQuestion,
+          transcriptOnlyQuestion,
+          askForQuestion,
+        ],
+      },
+    ];
+    const results: unknown[] = [];
+    for (const testCase of cases) {
+      const { session, realtime, store, twilio } = createSession();
+      await startCall(session, realtime, twilio);
+      await replyToEach(realtime, testCase.replies);
+      results.push({
+        name: testCase.name,
+        consents: store.consents,
+        instructions: realtime.instructionsSent(),
+      });
+    }
+    expect(results).toEqual(
+      cases.map((testCase) => ({
+        name: testCase.name,
+        consents: testCase.consents,
+        instructions: testCase.instructions,
+      })),
+    );
+  });
+
+  it('counts a third reply that is neither yes nor no as not consented and lets the call go on', async () => {
+    const cases = [
+      {
+        name: 'recording question, third reply unclear',
+        replies: ['うーん', 'ええと', 'まだ'],
+        consents: [['recording', false]],
+        instructions: [`${greeting}${firstQuestion}`, firstQuestion, firstQuestion, transcriptOnlyQuestion],
+      },
+      {
+        name: 'transcript question, third reply unclear',
+        replies: ['いいえ', 'うーん', 'ええと', 'まだ'],
+        consents: [
+          ['recording', false],
+          ['transcript', false],
+        ],
+        instructions: [
+          `${greeting}${firstQuestion}`,
+          transcriptOnlyQuestion,
+          transcriptOnlyQuestion,
+          transcriptOnlyQuestion,
+          askForQuestion,
+        ],
+      },
+    ];
+    const results: unknown[] = [];
+    for (const testCase of cases) {
+      const { session, realtime, store, twilio } = createSession();
+      await startCall(session, realtime, twilio);
+      await replyToEach(realtime, testCase.replies);
+      results.push({
+        name: testCase.name,
+        consents: store.consents,
+        instructions: realtime.instructionsSent(),
+      });
+    }
+    expect(results).toEqual(
+      cases.map((testCase) => ({
+        name: testCase.name,
+        consents: testCase.consents,
+        instructions: testCase.instructions,
+      })),
+    );
+  });
+
+  it('stores no audio and no transcript once a consent question is counted as not consented', async () => {
+    const cases = [
+      {
+        name: 'both questions unclear on the third reply',
+        replies: ['うーん', 'ええと', 'まだ', 'うーん', 'ええと', 'まだ'],
+      },
+      {
+        name: 'recording refused, transcript unclear on the third reply',
+        replies: ['いいえ', 'うーん', 'ええと', 'まだ'],
+      },
+      {
+        name: 'recording unclear on the third reply, transcript refused',
+        replies: ['うーん', 'ええと', 'まだ', 'いいえ'],
+      },
+    ];
+    const results: unknown[] = [];
+    for (const testCase of cases) {
+      const { session, realtime, store, twilio } = createSession();
+      await startCall(session, realtime, twilio);
+      await replyToEach(realtime, testCase.replies);
+      await session.handleSocketMessage(twilio.media());
+      utterance(realtime, '見積もりをお願いしたいです');
+      await settle();
+      realtime.emit({ type: 'response.output_audio_transcript.done', transcript: '承知しました。' });
+      await settle();
+      await session.handleSocketMessage(twilio.media());
+      results.push({
+        name: testCase.name,
+        consents: store.consents,
+        audio: store.audio,
+        segments: store.segments,
+      });
+    }
+    expect(results).toEqual(
+      cases.map((testCase) => ({
+        name: testCase.name,
+        consents: [
+          ['recording', false],
+          ['transcript', false],
+        ],
+        audio: [],
+        segments: [],
+      })),
+    );
   });
 });
