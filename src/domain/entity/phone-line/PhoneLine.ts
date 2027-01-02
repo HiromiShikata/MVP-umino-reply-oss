@@ -7,6 +7,4 @@ export interface PhoneLine {
   readonly outOfHoursGuidance: string;
   readonly handoffDestination: string | null;
   readonly greetingText: string;
-  readonly recordingConsentText: string;
-  readonly transcriptConsentText: string;
 }

@@ -79,8 +79,6 @@ const submittedInputs: ReadonlyArray<{ readonly name: string; readonly input: Ph
       outOfHoursGuidance: 'Please call again during business hours.',
       handoffDestination: null,
       greetingText: 'Hello, this is Acme Clinic.',
-      recordingConsentText: 'This call is recorded.',
-      transcriptConsentText: 'This call is transcribed.',
     },
   },
   {
@@ -90,8 +88,6 @@ const submittedInputs: ReadonlyArray<{ readonly name: string; readonly input: Ph
       outOfHoursGuidance: '',
       handoffDestination: '+81-3-0000-0000',
       greetingText: '',
-      recordingConsentText: '',
-      transcriptConsentText: '',
     },
   },
 ];

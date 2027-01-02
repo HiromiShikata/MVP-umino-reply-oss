@@ -1,4 +1,9 @@
 import { realtimeResponseCostMicroYen } from '../../../domain/policy/PhoneAiCost';
+import {
+  parseYesNo,
+  recordingConsentQuestion,
+  transcriptConsentQuestion,
+} from '../../../domain/policy/PhoneConsentQuestion';
 
 export interface InquiryCallStore {
   recordConsent(consentType: 'recording' | 'transcript', granted: boolean): Promise<void>;
@@ -21,8 +26,6 @@ export interface RealtimeConnection {
 
 export type HandoffReason = 'outside_reception_hours' | 'ungrounded_answer' | 'monthly_ai_usage_limit';
 
-export const recordingQuestion = '通話内容を録音してもよろしいでしょうか。';
-export const transcriptQuestion = '通話内容を文字にして対応に利用してもよろしいでしょうか。';
 export const greeting = 'お電話ありがとうございます。株式会社星砂ラボです。';
 export const askForQuestion = 'ご用件をお聞かせください。';
 export const handoffSentence = '担当者からご連絡します。お電話番号をお聞かせください。';
@@ -30,13 +33,6 @@ export const withdrawalSentence = '録音と文字起こしを取り消しまし
 export const contactThanks = 'ありがとうございます。担当者からご連絡します。';
 
 export const answerGroundingTool = 'answer_grounding';
-
-export const parseYesNo = (text: string): boolean | null => {
-  const normalized = text.trim();
-  if (/^(はい|ええ|うん|お願いします|大丈夫です|いいです)/.test(normalized)) return true;
-  if (/^(いいえ|いえ|いや|だめ|結構です|困ります)/.test(normalized)) return false;
-  return null;
-};
 
 const containsPhoneNumber = (text: string): string | null => {
   const normalized = text
@@ -48,6 +44,8 @@ const containsPhoneNumber = (text: string): string | null => {
 
 type Stage = 'recording_question' | 'transcript_question' | 'question' | 'contact';
 
+const maxConsentAsks = 3;
+
 export interface InquirySessionDeps {
   readonly realtime: RealtimeConnection;
   readonly store: InquiryCallStore;
@@ -58,8 +56,6 @@ export interface InquirySessionDeps {
   readonly reportAnswerFailure: (error: unknown) => Promise<void>;
   readonly texts?: {
     readonly greeting: string;
-    readonly recordingQuestion: string;
-    readonly transcriptQuestion: string;
   };
 }
 
@@ -76,6 +72,7 @@ export class InquiryCallSession {
   private stage: Stage = 'recording_question';
   private recordingConsent: boolean | null = null;
   private transcriptConsent: boolean | null = null;
+  private consentAsks = 0;
   private withdrawn = false;
   private readonly outbound: string[] = [];
   private responseActive = false;
@@ -85,7 +82,7 @@ export class InquiryCallSession {
   private ended = false;
 
   private get texts() {
-    return this.deps.texts ?? { greeting, recordingQuestion, transcriptQuestion };
+    return this.deps.texts ?? { greeting };
   }
 
   constructor(deps: InquirySessionDeps) {
@@ -114,7 +111,7 @@ export class InquiryCallSession {
         this.stage = 'contact';
         await this.handoff('outside_reception_hours', `${this.deps.outOfHoursGuidance}${handoffSentence}`);
       } else {
-        this.respond(`${this.texts.greeting}${this.texts.recordingQuestion}`);
+        this.askConsent('recording_question', `${this.texts.greeting}${recordingConsentQuestion}`);
       }
     } else if (message.event === 'media' && message.media?.payload !== undefined) {
       this.deps.realtime.send(JSON.stringify({ type: 'input_audio_buffer.append', audio: message.media.payload }));
@@ -175,37 +172,54 @@ export class InquiryCallSession {
       case 'conversation.item.input_audio_transcription.failed':
         console.error(event.type, event.error);
         await this.deps.reportAnswerFailure(event.error);
-        if (event.type === 'conversation.item.input_audio_transcription.failed') this.respond(this.currentQuestion());
+        if (event.type === 'conversation.item.input_audio_transcription.failed') {
+          if (this.stage === 'recording_question' || this.stage === 'transcript_question')
+            await this.handleConsentReply('');
+          else this.respond(this.currentQuestion());
+        }
         return;
       default:
         return;
     }
   }
 
-  private async handleVisitorUtterance(text: string): Promise<void> {
-    if (this.withdrawn) return;
+  private askConsent(stage: 'recording_question' | 'transcript_question', spoken: string): void {
+    this.stage = stage;
+    this.consentAsks = 1;
+    this.respond(spoken);
+  }
+
+  private async handleConsentReply(text: string): Promise<void> {
+    const answer = parseYesNo(text, this.stage === 'recording_question' ? 'recording' : 'transcript');
+    if (answer === null && this.consentAsks < maxConsentAsks) {
+      this.consentAsks += 1;
+      this.respond(this.currentQuestion());
+      return;
+    }
+    const granted = answer === true;
     if (this.stage === 'recording_question') {
-      const answer = parseYesNo(text);
-      if (answer === null) return this.respond(this.texts.recordingQuestion);
-      this.recordingConsent = answer;
-      await this.deps.store.recordConsent('recording', answer);
-      if (answer) {
+      this.recordingConsent = granted;
+      await this.deps.store.recordConsent('recording', granted);
+      if (granted) {
+        this.transcriptConsent = true;
+        await this.deps.store.recordConsent('transcript', true);
         this.stage = 'question';
         this.respond(askForQuestion);
       } else {
-        this.stage = 'transcript_question';
-        this.respond(this.texts.transcriptQuestion);
+        this.askConsent('transcript_question', transcriptConsentQuestion);
       }
       return;
     }
-    if (this.stage === 'transcript_question') {
-      const answer = parseYesNo(text);
-      if (answer === null) return this.respond(this.texts.transcriptQuestion);
-      this.transcriptConsent = answer;
-      await this.deps.store.recordConsent('transcript', answer);
-      this.stage = 'question';
-      this.respond(askForQuestion);
-      return;
+    this.transcriptConsent = granted;
+    await this.deps.store.recordConsent('transcript', granted);
+    this.stage = 'question';
+    this.respond(askForQuestion);
+  }
+
+  private async handleVisitorUtterance(text: string): Promise<void> {
+    if (this.withdrawn) return;
+    if (this.stage === 'recording_question' || this.stage === 'transcript_question') {
+      return this.handleConsentReply(text);
     }
     await this.storeTranscriptIfConsented('visitor', text);
     if (this.stage === 'contact') {
@@ -281,8 +295,8 @@ export class InquiryCallSession {
   }
 
   private currentQuestion(): string {
-    if (this.stage === 'recording_question') return this.texts.recordingQuestion;
-    if (this.stage === 'transcript_question') return this.texts.transcriptQuestion;
+    if (this.stage === 'recording_question') return recordingConsentQuestion;
+    if (this.stage === 'transcript_question') return transcriptConsentQuestion;
     return askForQuestion;
   }
 
