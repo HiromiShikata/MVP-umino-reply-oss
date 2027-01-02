@@ -172,7 +172,6 @@ const createDurableObject = async (
   class ResponseFake {
     readonly status = 101;
     readonly webSocket = new Pair()[0];
-    constructor(_body: unknown, _init: unknown) {}
   }
   (globalThis as unknown as { Response: typeof ResponseFake }).Response = ResponseFake;
   const { db } = await createFixtureDatabase();
