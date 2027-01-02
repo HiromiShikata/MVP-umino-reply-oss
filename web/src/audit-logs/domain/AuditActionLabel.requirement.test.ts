@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { auditActionLabel } from './AuditActionLabel';
+import { auditActionLabel, auditTargetLabel } from './AuditActionLabel';
 
 describe('recorded audit operations are Japanese labels', () => {
   it('labels every operation recorded by the server', () => {
@@ -36,11 +36,26 @@ describe('recorded audit operations are Japanese labels', () => {
       ['tenant.suspend', 'テナントを停止'],
       ['tenant.resume', 'テナントを再開'],
       ['tenant.ownerInvitation.resend', 'Owner の招待を送り直し'],
+      ['knowledge.audience.change', '回答情報の対象を変更'],
+      ['callerCompany.create', '会社を追加'],
+      ['callerCompany.update', '会社を変更'],
+      ['callerCompany.delete', '会社を削除'],
+      ['industry.create', '業種を追加'],
+      ['industry.update', '業種を変更'],
+      ['industry.delete', '業種を削除'],
     ] as const;
 
     for (const [operation, label] of recordedOperations) {
       expect(auditActionLabel(operation)).toBe(label);
       expect(auditActionLabel(operation)).not.toBe(operation);
     }
+  });
+
+  it.each([
+    ['caller_company', '会社'],
+    ['industry', '業種'],
+    ['knowledge_document', '回答情報'],
+  ] as const)('labels the target type %s in Japanese', (targetType, label) => {
+    expect(auditTargetLabel(targetType)).toBe(label);
   });
 });

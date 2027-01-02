@@ -20,11 +20,16 @@ const createDatabase = (): DatabaseSync => {
     `INSERT INTO tenants (id, name, status, created_at) VALUES ('tenant-sample', 'Sample', 'active', '2026-12-28T00:00:00.000Z');`,
   );
   db.exec(`
-    INSERT INTO knowledge_documents (id, tenant_id, organization_id, title, body, source_url, status, updated_at, answer_audience) VALUES
-      ('doc-everyone', 'tenant-sample', NULL, '公開', 'body', NULL, 'published', '2026-12-28T00:00:00.000Z', 'everyone'),
-      ('doc-limited-company', 'tenant-sample', NULL, '限定会社', 'secret-company', NULL, 'published', '2026-12-28T00:00:00.000Z', 'caller_companies'),
-      ('doc-limited-industry', 'tenant-sample', NULL, '限定業種', 'secret-industry', NULL, 'published', '2026-12-28T00:00:00.000Z', 'industries'),
-      ('doc-draft', 'tenant-sample', NULL, '下書き', 'draft', NULL, 'draft', '2026-12-28T00:00:00.000Z', 'everyone');
+    INSERT INTO knowledge_documents (id, tenant_id, organization_id, title, body, source_url, status, updated_at) VALUES
+      ('doc-everyone', 'tenant-sample', NULL, '公開', 'body', NULL, 'published', '2026-12-28T00:00:00.000Z'),
+      ('doc-limited-company', 'tenant-sample', NULL, '限定会社', 'secret-company', NULL, 'published', '2026-12-28T00:00:00.000Z'),
+      ('doc-limited-industry', 'tenant-sample', NULL, '限定業種', 'secret-industry', NULL, 'published', '2026-12-28T00:00:00.000Z'),
+      ('doc-draft', 'tenant-sample', NULL, '下書き', 'draft', NULL, 'draft', '2026-12-28T00:00:00.000Z');
+    INSERT INTO knowledge_document_audiences (knowledge_document_id, tenant_id, answer_audience, answers_to_claimed_industry) VALUES
+      ('doc-everyone', 'tenant-sample', 'everyone', 0),
+      ('doc-limited-company', 'tenant-sample', 'caller_companies', 0),
+      ('doc-limited-industry', 'tenant-sample', 'industries', 0),
+      ('doc-draft', 'tenant-sample', 'everyone', 0);
   `);
   return db;
 };
@@ -53,7 +58,9 @@ describe('published knowledge read paths exclude limited documents', () => {
 
   it('the default audience of existing documents is everyone', () => {
     const db = createDatabase();
-    const row = db.prepare("SELECT answer_audience FROM knowledge_documents WHERE id = 'doc-draft'").get() as {
+    const row = db
+      .prepare("SELECT answer_audience FROM knowledge_document_audiences WHERE knowledge_document_id = 'doc-draft'")
+      .get() as {
       answer_audience: string;
     };
     expect(row.answer_audience).toBe('everyone');
@@ -72,10 +79,12 @@ describe('published knowledge read paths exclude limited documents', () => {
     db.exec(
       "INSERT INTO knowledge_document_industries (knowledge_document_id, industry_id, tenant_id) VALUES ('doc-limited-industry', 'industry-a', 'tenant-sample')",
     );
-    db.exec("UPDATE knowledge_documents SET answers_to_claimed_industry = 1 WHERE id = 'doc-limited-industry'");
+    db.exec(
+      "UPDATE knowledge_document_audiences SET answers_to_claimed_industry = 1 WHERE knowledge_document_id = 'doc-limited-industry'",
+    );
     const rows = db
       .prepare(
-        "SELECT id, answer_audience FROM knowledge_documents WHERE id IN ('doc-limited-company', 'doc-limited-industry') ORDER BY id",
+        "SELECT knowledge_document_id AS id, answer_audience FROM knowledge_document_audiences WHERE knowledge_document_id IN ('doc-limited-company', 'doc-limited-industry') ORDER BY knowledge_document_id",
       )
       .all() as { id: string; answer_audience: string }[];
     expect(rows).toEqual([
@@ -83,7 +92,11 @@ describe('published knowledge read paths exclude limited documents', () => {
       { id: 'doc-limited-industry', answer_audience: 'industries' },
     ]);
     expect(
-      db.prepare("SELECT answers_to_claimed_industry FROM knowledge_documents WHERE id = 'doc-limited-industry'").get(),
+      db
+        .prepare(
+          "SELECT answers_to_claimed_industry FROM knowledge_document_audiences WHERE knowledge_document_id = 'doc-limited-industry'",
+        )
+        .get(),
     ).toMatchObject({ answers_to_claimed_industry: 1 });
     db.close();
   });

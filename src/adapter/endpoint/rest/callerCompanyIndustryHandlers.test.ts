@@ -142,6 +142,47 @@ describe('caller company and industry handlers', () => {
     ).toBe(400);
   });
 
+  it('rejects repeated normalized numbers within create and update without changing storage', async () => {
+    const { app, db } = await createFixtureApp({ phoneReceptionState: 'released' });
+    const cookie = await signIn(app, SIGN_IN_EMAIL.owner);
+    const createResponse = await app.request(companiesPath, {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Repeated Create',
+        industryId: null,
+        phoneNumbers: ['03-1234-0300', '+81312340300'],
+      }),
+    });
+    expect(createResponse.status).toBe(409);
+    expect(await createResponse.json()).toMatchObject({ error: { code: 'conflict' } });
+    expect(
+      db.prepare("SELECT COUNT(*) AS count FROM caller_companies WHERE name = 'Repeated Create'").get(),
+    ).toMatchObject({
+      count: 0,
+    });
+
+    const initial = await app.request(companiesPath, {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Repeated Update', industryId: null, phoneNumbers: ['03-1234-0301'] }),
+    });
+    const company = (await initial.json()) as { id: string };
+    const updateResponse = await app.request(`${companiesPath}/${company.id}`, {
+      method: 'PUT',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Changed Name', industryId: null, phoneNumbers: ['03-1234-0302', '+81312340302'] }),
+    });
+    expect(updateResponse.status).toBe(409);
+    expect(await updateResponse.json()).toMatchObject({ error: { code: 'conflict' } });
+    expect(db.prepare('SELECT name FROM caller_companies WHERE id = ?').get(company.id)).toMatchObject({
+      name: 'Repeated Update',
+    });
+    expect(
+      db.prepare('SELECT phone_number FROM caller_company_phone_numbers WHERE caller_company_id = ?').all(company.id),
+    ).toEqual([{ phone_number: '+81312340301' }]);
+  });
+
   it('rejects another tenant resource ids and leaves the target unchanged', async () => {
     const { app, db } = await createFixtureApp({ phoneReceptionState: 'released' });
     const cookie = await signIn(app, SIGN_IN_EMAIL.owner);
