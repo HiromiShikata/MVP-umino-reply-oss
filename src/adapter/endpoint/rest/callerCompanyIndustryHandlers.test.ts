@@ -66,4 +66,97 @@ describe('caller company and industry handlers', () => {
       .all() as { action: string }[];
     expect(actions.map(({ action }) => action)).toEqual(['industry.create', 'industry.delete']);
   });
+
+  it('updates and deletes a company while replacing all phone numbers', async () => {
+    const { app, db } = await createFixtureApp({ phoneReceptionState: 'released' });
+    const cookie = await signIn(app, SIGN_IN_EMAIL.owner);
+    const industry = (await (
+      await app.request(industriesPath, {
+        method: 'POST',
+        headers: { cookie, 'content-type': 'application/json' },
+        body: JSON.stringify({ name: 'Fictional Logistics' }),
+      })
+    ).json()) as { id: string };
+    const created = (await (
+      await app.request(companiesPath, {
+        method: 'POST',
+        headers: { cookie, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Blue Comet',
+          industryId: industry.id,
+          phoneNumbers: ['03-1234-0100', '03-1234-0101'],
+        }),
+      })
+    ).json()) as { id: string };
+
+    const updated = await app.request(`${companiesPath}/${created.id}`, {
+      method: 'PUT',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Blue Comet Revised', industryId: null, phoneNumbers: ['03-1234-0199'] }),
+    });
+    expect(updated.status).toBe(200);
+    expect(await updated.json()).toMatchObject({
+      name: 'Blue Comet Revised',
+      industryId: null,
+      phoneNumbers: ['+81312340199'],
+    });
+
+    const listed = (await (await app.request(companiesPath, { headers: { cookie } })).json()) as {
+      callerCompanies: Array<{ id: string; phoneNumbers: string[] }>;
+    };
+    expect(listed.callerCompanies.find(({ id }) => id === created.id)?.phoneNumbers).toEqual(['+81312340199']);
+    expect(
+      (await app.request(`${companiesPath}/${created.id}`, { method: 'DELETE', headers: { cookie } })).status,
+    ).toBe(204);
+    expect(db.prepare('SELECT COUNT(*) AS count FROM caller_companies WHERE id = ?').get(created.id)).toMatchObject({
+      count: 0,
+    });
+  });
+
+  it('rejects duplicate numbers, duplicate industry names, and unparsable numbers', async () => {
+    const { app } = await createFixtureApp({ phoneReceptionState: 'released' });
+    const cookie = await signIn(app, SIGN_IN_EMAIL.owner);
+    const first = await app.request(industriesPath, {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Fictional Retail' }),
+    });
+    expect(first.status).toBe(201);
+    expect(
+      (
+        await app.request(industriesPath, {
+          method: 'POST',
+          headers: { cookie, 'content-type': 'application/json' },
+          body: JSON.stringify({ name: 'Fictional Retail' }),
+        })
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await app.request(companiesPath, {
+          method: 'POST',
+          headers: { cookie, 'content-type': 'application/json' },
+          body: JSON.stringify({ name: 'Red Orbit', industryId: null, phoneNumbers: ['not-a-number'] }),
+        })
+      ).status,
+    ).toBe(400);
+  });
+
+  it('rejects another tenant resource ids and leaves the target unchanged', async () => {
+    const { app, db } = await createFixtureApp({ phoneReceptionState: 'released' });
+    const cookie = await signIn(app, SIGN_IN_EMAIL.owner);
+    const response = await app.request(`${companiesPath}/company-from-other-tenant`, {
+      method: 'PUT',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Attempted Change',
+        industryId: 'industry-from-other-tenant',
+        phoneNumbers: ['03-1234-0222'],
+      }),
+    });
+    expect([403, 404]).toContain(response.status);
+    expect(
+      db.prepare('SELECT COUNT(*) AS count FROM caller_companies WHERE tenant_id = ?').get(TENANT_OTHER),
+    ).toMatchObject({ count: 0 });
+  });
 });

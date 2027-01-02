@@ -125,4 +125,35 @@ describe('application inquiry service release states', () => {
     await screen.findByRole('heading', { name: '準備中' });
     expect(screen.queryByRole('link', { name: '会社と業種' })).toBeNull();
   });
+
+  it('renders the caller company and industry management screen with several phone numbers', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const path = String(input);
+        if (path.includes('/service-release'))
+          return Response.json({ inquiryServiceState: 'released', phoneReceptionState: 'released' });
+        if (path.includes('/session'))
+          return Response.json({ user: { ...user, permissions: ['KnowledgeManagement'] } });
+        if (path.includes('/caller-companies') && init?.method === 'POST')
+          return Response.json({ id: 'company-a' }, { status: 201 });
+        if (path.includes('/caller-companies'))
+          return Response.json({
+            callerCompanies: [
+              { id: 'company-a', name: 'Blue Comet', industryId: null, phoneNumbers: ['+81312340000', '+81312340001'] },
+            ],
+          });
+        if (path.includes('/industries'))
+          return Response.json({ industries: [{ id: 'industry-a', name: 'Fictional Retail' }] });
+        return Response.json({});
+      }),
+    );
+    window.history.pushState({}, '', '/caller-companies');
+    render(<App />);
+    expect(await screen.findByText('Blue Comet')).toBeTruthy();
+    expect(screen.getByText('+81312340000')).toBeTruthy();
+    expect(screen.getByText('+81312340001')).toBeTruthy();
+    expect(screen.getByText('Fictional Retail')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /追加|編集|削除/ })).toBeTruthy();
+  });
 });

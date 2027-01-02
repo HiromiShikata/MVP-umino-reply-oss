@@ -22,7 +22,8 @@ const createDatabase = (): DatabaseSync => {
   db.exec(`
     INSERT INTO knowledge_documents (id, tenant_id, organization_id, title, body, source_url, status, updated_at, answer_audience) VALUES
       ('doc-everyone', 'tenant-sample', NULL, '公開', 'body', NULL, 'published', '2026-12-28T00:00:00.000Z', 'everyone'),
-      ('doc-limited', 'tenant-sample', NULL, '限定', 'secret', NULL, 'published', '2026-12-28T00:00:00.000Z', 'industries'),
+      ('doc-limited-company', 'tenant-sample', NULL, '限定会社', 'secret-company', NULL, 'published', '2026-12-28T00:00:00.000Z', 'limited'),
+      ('doc-limited-industry', 'tenant-sample', NULL, '限定業種', 'secret-industry', NULL, 'published', '2026-12-28T00:00:00.000Z', 'limited'),
       ('doc-draft', 'tenant-sample', NULL, '下書き', 'draft', NULL, 'draft', '2026-12-28T00:00:00.000Z', 'everyone');
   `);
   return db;
@@ -56,6 +57,37 @@ describe('published knowledge read paths exclude limited documents', () => {
       answer_audience: string;
     };
     expect(row.answer_audience).toBe('everyone');
+    db.close();
+  });
+
+  it('persists and reads the audience columns for both limited audience kinds', () => {
+    const db = createDatabase();
+    db.exec(
+      "INSERT INTO caller_companies (id, tenant_id, name, industry_id, updated_at) VALUES ('company-a', 'tenant-sample', 'Blue Comet', NULL, '2026-12-28T00:00:00.000Z')",
+    );
+    db.exec(
+      "INSERT INTO knowledge_document_caller_companies (knowledge_document_id, caller_company_id, tenant_id) VALUES ('doc-limited-company', 'company-a', 'tenant-sample')",
+    );
+    db.exec("INSERT INTO industries (id, tenant_id, name) VALUES ('industry-a', 'tenant-sample', 'Fictional Retail')");
+    db.exec(
+      "INSERT INTO knowledge_document_industries (knowledge_document_id, industry_id, tenant_id, answers_to_claimed_industry) VALUES ('doc-limited-industry', 'industry-a', 'tenant-sample', 1)",
+    );
+    const rows = db
+      .prepare(
+        "SELECT id, answer_audience FROM knowledge_documents WHERE id IN ('doc-limited-company', 'doc-limited-industry') ORDER BY id",
+      )
+      .all() as { id: string; answer_audience: string }[];
+    expect(rows).toEqual([
+      { id: 'doc-limited-company', answer_audience: 'limited' },
+      { id: 'doc-limited-industry', answer_audience: 'limited' },
+    ]);
+    expect(
+      db
+        .prepare(
+          "SELECT answers_to_claimed_industry FROM knowledge_document_industries WHERE knowledge_document_id = 'doc-limited-industry'",
+        )
+        .get(),
+    ).toMatchObject({ answers_to_claimed_industry: 1 });
     db.close();
   });
 });
