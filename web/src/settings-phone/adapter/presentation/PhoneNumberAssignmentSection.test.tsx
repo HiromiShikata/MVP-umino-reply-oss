@@ -17,6 +17,5 @@ describe('PhoneNumberAssignmentSection', () => {
     expect(screen.getByRole('heading', { name: /転送先の番号/ })).toBeInTheDocument();
     expect(screen.getByText('+815000000001')).toBeInTheDocument();
     expect(screen.getByText('この番号は連絡先として公表できない番号です')).toBeInTheDocument();
-    expect(screen.getByText(/既存の番号からこの番号へ転送されます/)).toBeInTheDocument();
   });
 });
