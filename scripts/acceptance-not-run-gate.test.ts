@@ -18,6 +18,11 @@ describe('acceptance not-run gate', () => {
       expected: ['speed-product-owned', 'press'],
     },
     {
+      name: 'an item outside this job (not selected by --only) is not counted',
+      log: 'ITEM navigation: NOT RUN (not selected by --only)\nITEM screens: NOT RUN (screens not reached)\n',
+      expected: ['screens'],
+    },
+    {
       name: 'a FAIL line is not treated as NOT RUN',
       log: 'ITEM isolation: FAIL (expected 403)\n',
       expected: [],

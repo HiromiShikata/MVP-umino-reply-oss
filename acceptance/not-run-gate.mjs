@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 export const notRunItemNames = (logText) =>
   logText
     .split('\n')
-    .map((line) => /^ITEM (\S+): NOT RUN\b/.exec(line))
+    .map((line) => /^ITEM (\S+): NOT RUN(?! \(not selected by --only\))/.exec(line))
     .filter((match) => match !== null)
     .map((match) => match[1]);
 
