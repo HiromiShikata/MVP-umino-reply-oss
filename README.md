@@ -103,14 +103,17 @@ the database ID, the bucket and the inquiry service state come from the deployme
 The product name is required for a production deployment. The sample name `Stellar Dune Reply` is shown only by a local start, when no product name is set.
 
 `.github/workflows/deploy-production.yml` deploys the production environment. It runs only when someone starts it by
-hand (`workflow_dispatch`) on `main`, and it uses the GitHub environment `production`. Its steps are:
+hand (`workflow_dispatch`) on `main`, and it uses the GitHub environment `production`. It has two jobs, each limited to 7
+minutes:
 
-1. Write `wrangler.production.jsonc` from the values below. The file is created for that run only and is never committed.
-   If a value is missing or `PUBLIC_BASE_URL` is not a URL, the run stops before it changes anything and names the missing
-   or invalid variable or secret.
-2. Check the rendered configuration with `scripts/check-deploy-config.ts`.
-3. Apply the D1 migrations, build the web app, deploy the Worker on the host name of `PUBLIC_BASE_URL` as a Custom Domain,
-   and set the Worker secrets.
+1. `prepare` changes nothing remote. It writes `wrangler.production.jsonc` from the values below (the file is created for
+   that run only and is never committed; if a value is missing or `PUBLIC_BASE_URL` is not a URL, the run stops and names
+   the missing or invalid variable or secret), checks it with `scripts/check-deploy-config.ts`, builds the web app, and
+   dry runs the Worker upload. It passes the web build to the next job.
+2. `apply` starts only after `prepare` succeeds. It writes and checks the configuration again, then applies the D1
+   migrations, deploys the Worker on the host name of `PUBLIC_BASE_URL` as a Custom Domain, and sets the Worker secrets.
+   Only these three steps change anything. If the job is interrupted after the migrations, rerun the workflow: the
+   migrations already applied are skipped, and the Worker upload and the secrets are set again to the same values.
 
 The host name of `PUBLIC_BASE_URL` is a Custom Domain of the Worker. Cloudflare creates the DNS record and the certificate
 for that host name when the Worker is deployed with it. The host name must be in a zone that the account owns, must have no
