@@ -43,6 +43,8 @@ export const d1AuditLogRepository = (sql: SqlClient): AuditLogRepository => ({
                   WHEN a.target_type = 'tenant' THEN (SELECT name FROM tenants WHERE id = a.target_id)
                   WHEN a.target_type = 'user' THEN (SELECT display_name FROM users WHERE id = a.target_id)
                   WHEN a.target_type = 'knowledge_document' THEN (SELECT title FROM knowledge_documents WHERE id = a.target_id)
+                  WHEN a.target_type = 'caller_company' THEN (SELECT name FROM caller_companies WHERE id = a.target_id)
+                  WHEN a.target_type = 'industry' THEN (SELECT name FROM industries WHERE id = a.target_id)
                   WHEN a.target_type = 'bot_profile' THEN (SELECT bot_name FROM bot_profiles WHERE tenant_id = a.target_id)
                   WHEN a.target_type = 'phone_line' THEN (SELECT phone_number FROM phone_lines WHERE id = a.target_id)
                   WHEN a.target_type = 'web_widget' THEN (SELECT site_code FROM web_widgets WHERE id = a.target_id)

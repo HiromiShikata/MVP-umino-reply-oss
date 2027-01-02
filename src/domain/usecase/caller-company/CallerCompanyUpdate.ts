@@ -24,6 +24,8 @@ export const callerCompanyUpdate =
     const phoneNumbers = input.phoneNumbers.map(toE164PhoneNumber);
     if (phoneNumbers.some((phone) => phone === null))
       return failure({ code: 'invalid_input', message: '入力を確かめてください。' });
+    if (new Set(phoneNumbers).size !== phoneNumbers.length)
+      return failure({ code: 'conflict', message: '同じ電話番号が既にあります。' });
     for (const phone of phoneNumbers as string[]) {
       const owner = await deps.callerCompanyRepository.findByPhoneNumber(input.tenantId, phone);
       if (owner !== null && owner.id !== input.id)
@@ -35,7 +37,7 @@ export const callerCompanyUpdate =
       tenantId: company.tenantId,
       actorUserId,
       action: 'callerCompany.update',
-      targetType: 'callerCompany',
+      targetType: 'caller_company',
       targetId: company.id,
       result: 'success',
     });

@@ -21,10 +21,22 @@ CREATE TABLE caller_company_phone_numbers (
   UNIQUE (tenant_id, phone_number)
 );
 
-ALTER TABLE knowledge_documents ADD COLUMN answer_audience TEXT NOT NULL DEFAULT 'everyone'
-  CHECK (answer_audience IN ('everyone', 'caller_companies', 'industries'));
-ALTER TABLE knowledge_documents ADD COLUMN answers_to_claimed_industry INTEGER NOT NULL DEFAULT 0
-  CHECK (answers_to_claimed_industry IN (0, 1));
+CREATE TABLE knowledge_document_audiences (
+  knowledge_document_id TEXT PRIMARY KEY REFERENCES knowledge_documents(id) ON DELETE CASCADE,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  answer_audience TEXT NOT NULL CHECK (answer_audience IN ('everyone', 'caller_companies', 'industries')),
+  answers_to_claimed_industry INTEGER NOT NULL CHECK (answers_to_claimed_industry IN (0, 1))
+);
+
+CREATE TRIGGER audit_log_caller_company_name BEFORE DELETE ON caller_companies
+BEGIN
+  INSERT OR IGNORE INTO audit_log_target_names VALUES ('caller_company', OLD.id, OLD.name);
+END;
+
+CREATE TRIGGER audit_log_industry_name BEFORE DELETE ON industries
+BEGIN
+  INSERT OR IGNORE INTO audit_log_target_names VALUES ('industry', OLD.id, OLD.name);
+END;
 
 CREATE TABLE knowledge_document_caller_companies (
   knowledge_document_id TEXT NOT NULL REFERENCES knowledge_documents(id) ON DELETE CASCADE,

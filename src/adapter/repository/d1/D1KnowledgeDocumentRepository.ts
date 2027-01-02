@@ -11,8 +11,8 @@ interface KnowledgeDocumentRow {
   source_url: string | null;
   status: 'draft' | 'published';
   updated_at: string;
-  answer_audience: string;
-  answers_to_claimed_industry: number;
+  answer_audience: string | null;
+  answers_to_claimed_industry: number | null;
 }
 
 const toDocument = (row: KnowledgeDocumentRow): KnowledgeDocument => ({
@@ -33,12 +33,15 @@ const toDocument = (row: KnowledgeDocumentRow): KnowledgeDocument => ({
 });
 
 const SELECT_COLUMNS =
-  'id, tenant_id, organization_id, title, body, source_url, status, updated_at, answer_audience, answers_to_claimed_industry';
+  'd.id, d.tenant_id, d.organization_id, d.title, d.body, d.source_url, d.status, d.updated_at, a.answer_audience, a.answers_to_claimed_industry';
+
+const selectDocuments = (condition: string) =>
+  `SELECT ${SELECT_COLUMNS} FROM knowledge_documents d LEFT JOIN knowledge_document_audiences a ON a.knowledge_document_id = d.id ${condition}`;
 
 export const d1KnowledgeDocumentRepository = (sql: SqlClient): KnowledgeDocumentRepository => ({
   async listByTenant(tenantId) {
     const rows = await sql.all<KnowledgeDocumentRow>(
-      `SELECT ${SELECT_COLUMNS} FROM knowledge_documents WHERE tenant_id = ? ORDER BY updated_at DESC, id`,
+      selectDocuments('WHERE d.tenant_id = ? ORDER BY d.updated_at DESC, d.id'),
       [tenantId],
     );
     return Promise.all(
@@ -78,16 +81,18 @@ export const d1KnowledgeDocumentRepository = (sql: SqlClient): KnowledgeDocument
   },
   async listPublished(tenantId) {
     const rows = await sql.all<KnowledgeDocumentRow>(
-      `SELECT ${SELECT_COLUMNS} FROM knowledge_documents WHERE tenant_id = ? AND status = 'published' AND answer_audience = 'everyone' ORDER BY id`,
+      selectDocuments(
+        "WHERE d.tenant_id = ? AND d.status = 'published' AND (a.answer_audience IS NULL OR a.answer_audience = 'everyone') ORDER BY d.id",
+      ),
       [tenantId],
     );
     return rows.map(toDocument);
   },
   async findById(tenantId, knowledgeDocumentId) {
-    const row = await sql.first<KnowledgeDocumentRow>(
-      `SELECT ${SELECT_COLUMNS} FROM knowledge_documents WHERE tenant_id = ? AND id = ?`,
-      [tenantId, knowledgeDocumentId],
-    );
+    const row = await sql.first<KnowledgeDocumentRow>(selectDocuments('WHERE d.tenant_id = ? AND d.id = ?'), [
+      tenantId,
+      knowledgeDocumentId,
+    ]);
     if (row === null) return null;
     const document = toDocument(row);
     const audience = document.answerAudience ?? { kind: 'everyone' as const };
@@ -123,16 +128,14 @@ export const d1KnowledgeDocumentRepository = (sql: SqlClient): KnowledgeDocument
   async save(document) {
     const audience = document.answerAudience ?? { kind: 'everyone' as const };
     await sql.run(
-      `INSERT INTO knowledge_documents (id, tenant_id, organization_id, title, body, source_url, status, updated_at, answer_audience, answers_to_claimed_industry)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO knowledge_documents (id, tenant_id, organization_id, title, body, source_url, status, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET
          organization_id = excluded.organization_id,
          title = excluded.title,
          body = excluded.body,
          source_url = excluded.source_url,
          status = excluded.status,
-         answer_audience = excluded.answer_audience,
-         answers_to_claimed_industry = excluded.answers_to_claimed_industry,
          updated_at = excluded.updated_at`,
       [
         document.id,
@@ -143,6 +146,18 @@ export const d1KnowledgeDocumentRepository = (sql: SqlClient): KnowledgeDocument
         document.sourceUrl,
         document.status,
         document.updatedAt,
+      ],
+    );
+    await sql.run(
+      `INSERT INTO knowledge_document_audiences (knowledge_document_id, tenant_id, answer_audience, answers_to_claimed_industry)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT (knowledge_document_id) DO UPDATE SET
+         tenant_id = excluded.tenant_id,
+         answer_audience = excluded.answer_audience,
+         answers_to_claimed_industry = excluded.answers_to_claimed_industry`,
+      [
+        document.id,
+        document.tenantId,
         audience.kind,
         audience.kind === 'industries' && audience.answersToClaimedIndustry ? 1 : 0,
       ],

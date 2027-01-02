@@ -16,7 +16,7 @@ export const callerCompanyDelete =
       tenantId,
       actorUserId,
       action: 'callerCompany.delete',
-      targetType: 'callerCompany',
+      targetType: 'caller_company',
       targetId: id,
       result: 'success',
     });

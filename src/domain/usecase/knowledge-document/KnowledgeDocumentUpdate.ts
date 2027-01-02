@@ -72,7 +72,7 @@ export const knowledgeDocumentUpdate =
         tenantId,
         actorUserId,
         action: 'knowledge.audience.change',
-        targetType: 'knowledgeDocument',
+        targetType: 'knowledge_document',
         targetId: updated.id,
         result: 'success',
       });

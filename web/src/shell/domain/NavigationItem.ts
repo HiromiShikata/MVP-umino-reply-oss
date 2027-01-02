@@ -22,7 +22,6 @@ export const NAVIGATION_ITEMS: readonly NavigationItem[] = [
   { path: '/inquiries', label: '問い合わせ', icon: MessageSquare, permission: 'InquiryHandling' },
   { path: '/calls', label: '通話', icon: Phone, permission: 'CallRecordManagement' },
   { path: '/knowledge', label: '回答情報', icon: BookOpen, permission: 'KnowledgeManagement' },
-  { path: '/caller-companies', label: '会社と業種', icon: Building2, permission: 'KnowledgeManagement' },
   { path: '/users', label: '利用者', icon: Users, permission: 'UserOrganizationManagement' },
   { path: '/organizations', label: '組織', icon: Building2, permission: 'UserOrganizationManagement' },
   { path: '/roles', label: 'ロール', icon: Shield, permission: 'RoleManagement' },
