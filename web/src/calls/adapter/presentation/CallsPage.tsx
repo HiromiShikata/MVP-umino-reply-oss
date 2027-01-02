@@ -29,6 +29,9 @@ export const CallsPage = ({ view }: { readonly view: CallsListViewModel }) => (
                 <Phone aria-hidden="true" className="mt-1 size-4 shrink-0 text-muted" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <p className="break-words font-semibold">{row.title}</p>
+                  {row.receptionLabel === null ? null : (
+                    <p className="break-words text-sm text-muted">{row.receptionLabel}</p>
+                  )}
                   <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm text-muted">
                     <span>
                       {row.startedLabel} · {row.durationLabel}

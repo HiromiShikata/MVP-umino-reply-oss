@@ -40,6 +40,7 @@ export const handlePhoneRoute = async (request: Request, env: PhoneEnv): Promise
           organizationId: line.organizationId,
           phoneLineId: line.id,
           startedAt: new Date().toISOString(),
+          callerPhoneNumber: callParams.From ?? null,
         });
         const token = await mediaStreamToken(env.TWILIO_AUTH_TOKEN, inquiryId);
         return `${toWebSocketBase(env.PUBLIC_BASE_URL)}${mediaStreamPath(inquiryId, token)}`;

@@ -19,6 +19,7 @@ import { d1SqlClient } from './adapter/repository/d1/D1SqlClient';
 import { d1WebWidgetRepository } from './adapter/repository/d1/D1WebWidgetRepository';
 import { r2RecordingFileStore } from './adapter/repository/r2/R2RecordingFileStore';
 import { inquiryServiceStateOf } from './domain/entity/service-release/InquiryServiceState';
+import { phoneReceptionStateOf } from './domain/entity/service-release/PhoneReceptionState';
 import { DEFAULT_VISITOR_REQUESTS_PER_MINUTE } from './domain/policy/VisitorRequestRate';
 import { tenantRetentionPurge } from './domain/usecase/tenant/TenantRetentionPurge';
 
@@ -32,6 +33,7 @@ export interface Env extends PhoneEnv {
   readonly EMAIL?: EmailSendBinding;
   readonly MAIL_FROM?: string;
   readonly INQUIRY_SERVICE_STATE?: string;
+  readonly PHONE_RECEPTION_STATE?: string;
   readonly OPERATOR_ERROR_MAIL_TO?: string;
 }
 
@@ -154,6 +156,7 @@ const handleFetch = async (request: Request, env: Env): Promise<Response> => {
       publicBaseUrl: env.PUBLIC_BASE_URL,
       recordings: r2RecordingFileStore(env.RECORDINGS),
       inquiryServiceState,
+      phoneReceptionState: phoneReceptionStateOf(env.PHONE_RECEPTION_STATE ?? null),
       reportUnexpectedError: async (error) => reportOperatorError(env, 'unexpected exception', error),
     });
     return app.fetch(request, env);

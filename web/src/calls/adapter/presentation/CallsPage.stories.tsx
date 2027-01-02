@@ -33,6 +33,7 @@ export const WithCalls: Story = {
         handoffReason: null,
         handoffContactPhone: null,
         hasRecording: true,
+        reception: null,
       },
       {
         inquiryId: 'inq-2',
@@ -46,6 +47,7 @@ export const WithCalls: Story = {
         handoffReason: 'outside_reception_hours',
         handoffContactPhone: '09012345678',
         hasRecording: false,
+        reception: null,
       },
     ]),
   },

@@ -1,5 +1,6 @@
 import type { BotProfile } from '../../entity/bot-profile/BotProfile';
 import type { PhoneLine } from '../../entity/phone-line/PhoneLine';
+import { currentPhoneReceptionMode, currentPhoneRecordingMode } from '../../entity/phone-line/PhoneLineModes';
 import type { Tenant } from '../../entity/tenant/Tenant';
 import type { WebWidget } from '../../entity/web-widget/WebWidget';
 
@@ -33,4 +34,6 @@ export const phoneLineDefault = (tenantId: string): PhoneLine => ({
   outOfHoursGuidance: '',
   handoffDestination: null,
   greetingText: '',
+  receptionMode: currentPhoneReceptionMode,
+  recordingMode: currentPhoneRecordingMode,
 });

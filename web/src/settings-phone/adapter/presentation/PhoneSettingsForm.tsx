@@ -151,6 +151,38 @@ export const PhoneSettingsForm = ({
           />
         </Label>
       </section>
+      {draft.receptionFeatureState === 'released' ? (
+        <section className="flex flex-col gap-5 rounded-xl border border-line bg-surface p-5">
+          <label className={FIELD_LABEL_CLASS}>
+            受付の方法
+            <select
+              aria-label="受付の方法"
+              className={SELECT_CLASS}
+              value={draft.receptionMode}
+              onChange={(event) =>
+                onDraftChange({ ...draft, receptionMode: event.target.value as PhoneSettingsDto['receptionMode'] })
+              }
+            >
+              <option value="answer_registered">登録された会社の番号には答える</option>
+              <option value="listen_only">答えずに用件を聞いて折り返す</option>
+            </select>
+          </label>
+          <label className={FIELD_LABEL_CLASS}>
+            録音の案内
+            <select
+              aria-label="録音の案内"
+              className={SELECT_CLASS}
+              value={draft.recordingMode}
+              onChange={(event) =>
+                onDraftChange({ ...draft, recordingMode: event.target.value as PhoneSettingsDto['recordingMode'] })
+              }
+            >
+              <option value="ask_consent">通話の途中で録音の同意を尋ねる</option>
+              <option value="announce_recording">冒頭で録音していると告げる</option>
+            </select>
+          </label>
+        </section>
+      ) : null}
       <section className="flex flex-col gap-5 rounded-xl border border-line bg-surface p-5">
         <Label className={FIELD_LABEL_CLASS}>
           最初の案内

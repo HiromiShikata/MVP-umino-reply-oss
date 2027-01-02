@@ -1,6 +1,7 @@
 import type { Context } from 'hono';
 import type { z } from 'zod';
 import type { InquiryServiceState } from '../../../domain/entity/service-release/InquiryServiceState';
+import type { PhoneReceptionState } from '../../../domain/entity/service-release/PhoneReceptionState';
 import type { AnswerEnginePort } from '../../../domain/usecase/adapter-interface/AnswerEnginePort';
 import type { GoogleIdTokenVerifier } from '../../../domain/usecase/adapter-interface/GoogleIdTokenVerifier';
 import type { InquiryHandoffNotifier } from '../../../domain/usecase/adapter-interface/InquiryHandoffNotifier';
@@ -14,6 +15,7 @@ import { apiError } from './errorResponse';
 
 export interface HandlerDependencies {
   readonly inquiryServiceState: InquiryServiceState;
+  readonly phoneReceptionState?: PhoneReceptionState;
   readonly sql: SqlClient;
   readonly runtime: RuntimePort;
   readonly passwordHasher: PasswordHasherPort;

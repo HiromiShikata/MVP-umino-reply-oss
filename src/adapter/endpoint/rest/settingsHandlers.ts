@@ -13,6 +13,7 @@ import {
 } from '../../../contract/v1/schemas';
 import type { BotProfile } from '../../../domain/entity/bot-profile/BotProfile';
 import type { PhoneLine } from '../../../domain/entity/phone-line/PhoneLine';
+import type { PhoneReceptionState } from '../../../domain/entity/service-release/PhoneReceptionState';
 import type { WebWidget } from '../../../domain/entity/web-widget/WebWidget';
 import { botProfileRead } from '../../../domain/usecase/tenant-settings/BotProfileRead';
 import { botProfileUpdate } from '../../../domain/usecase/tenant-settings/BotProfileUpdate';
@@ -69,7 +70,10 @@ const toWebDto = (widget: WebWidget): WebSettingsDto => ({
   organizationId: widget.organizationId,
 });
 
-const toPhoneDto = (line: PhoneLine & { readonly phoneNumbers: readonly string[] }): PhoneSettingsDto => {
+const toPhoneDto = (
+  line: PhoneLine & { readonly phoneNumbers: readonly string[] },
+  receptionFeatureState: PhoneReceptionState,
+): PhoneSettingsDto => {
   const hours = parseBusinessHours(line.businessHoursJson);
   return {
     phoneNumbers: line.phoneNumbers,
@@ -79,10 +83,13 @@ const toPhoneDto = (line: PhoneLine & { readonly phoneNumbers: readonly string[]
     outOfHoursGuidance: line.outOfHoursGuidance,
     handoffDestination: line.handoffDestination,
     organizationId: line.organizationId,
+    receptionMode: line.receptionMode,
+    recordingMode: line.recordingMode,
+    receptionFeatureState,
   };
 };
 
-export const settingsHandlers = ({ sql, runtime }: HandlerDependencies): HandlerMap => {
+export const settingsHandlers = ({ sql, runtime, phoneReceptionState }: HandlerDependencies): HandlerMap => {
   const tenantSettingsRepository = d1TenantSettingsRepository(sql);
   const botProfileRepository = d1BotProfileRepository(sql);
   const webWidgetRepository = d1WebWidgetRepository(sql);
@@ -198,7 +205,7 @@ export const settingsHandlers = ({ sql, runtime }: HandlerDependencies): Handler
       if (!result.ok) {
         return respondUseCaseError(c, result.error);
       }
-      return c.json(toPhoneDto(result.value), 200);
+      return c.json(toPhoneDto(result.value, phoneReceptionState ?? 'unreleased'), 200);
     },
     'settings.phone.update': async (c) => {
       const session = c.get('session');
@@ -222,11 +229,13 @@ export const settingsHandlers = ({ sql, runtime }: HandlerDependencies): Handler
         handoffDestination: input.handoffDestination,
         greetingText: input.greetingText,
         organizationId: input.organizationId,
+        receptionMode: input.receptionMode,
+        recordingMode: input.recordingMode,
       });
       if (!result.ok) {
         return respondUseCaseError(c, result.error);
       }
-      return c.json(toPhoneDto(result.value), 200);
+      return c.json(toPhoneDto(result.value, phoneReceptionState ?? 'unreleased'), 200);
     },
   };
 };

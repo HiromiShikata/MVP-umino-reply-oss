@@ -1,4 +1,7 @@
+import { phoneReceptionStateOf } from '../../../domain/entity/service-release/PhoneReceptionState';
+import { effectivePhoneLineModes } from '../../../domain/policy/PhoneLineModeSelection';
 import { isWithinReceptionHours } from '../../../domain/policy/ReceptionHours';
+import type { CallEndedNotifier } from '../../../domain/usecase/adapter-interface/CallEndedNotifier';
 import { webCryptoRuntime } from '../../crypto/WebCryptoRuntime';
 import {
   buildRealtimeSessionUpdate,
@@ -7,13 +10,16 @@ import {
   OpenAiRealtimeConnection,
 } from '../../realtime/OpenAiRealtimeConnection';
 import { d1BotProfileRepository } from '../../repository/d1/D1BotProfileRepository';
+import { d1InquiryCallRepository } from '../../repository/d1/D1InquiryCallRepository';
 import { d1PhoneLineRepository } from '../../repository/d1/D1PhoneLineRepository';
 import { d1PublishedKnowledgeRepository } from '../../repository/d1/D1PublishedKnowledgeRepository';
 import { d1SqlClient } from '../../repository/d1/D1SqlClient';
 import { d1TenantSettingsRepository } from '../../repository/d1/D1TenantSettingsRepository';
 import { r2RecordingFileStore } from '../../repository/r2/R2RecordingFileStore';
 import { createD1InquiryCallStore } from './D1InquiryCallStore';
-import { InquiryCallSession } from './InquiryCallSession';
+import { createD1InquiryReceptionStore } from './D1InquiryReceptionStore';
+import { greeting, InquiryCallSession } from './InquiryCallSession';
+import { InquiryReceptionSession, listenOnlyInstructions } from './InquiryReceptionSession';
 import { parseMediaStreamPath } from './mediaStreamToken';
 import { DEFAULT_OPENAI_BASE_URL, DEFAULT_REALTIME_MODEL, type PhoneEnv } from './PhoneEnv';
 import { phoneAnswerFailureReporter } from './phoneAnswerFailureReport';
@@ -56,10 +62,10 @@ export class InquiryCallSessionDurableObject {
       return new Response('Bad Gateway', { status: 502 });
     }
     const realtime = new OpenAiRealtimeConnection({ socket: realtimeSocket });
-    realtime.send(buildRealtimeSessionUpdate({ instructions: knowledgeInstructions(documents) }));
-
+    const modes = effectivePhoneLineModes(phoneReceptionStateOf(this.env.PHONE_RECEPTION_STATE ?? null), line);
+    const companyName = profile?.companyName ?? tenant.companyName;
     const clock = () => new Date().toISOString();
-    const store = createD1InquiryCallStore({
+    const storeDeps = {
       sql,
       recordings: r2RecordingFileStore(this.env.RECORDINGS),
       tenantId: line.tenantId,
@@ -71,21 +77,48 @@ export class InquiryCallSessionDurableObject {
         runtime,
         publicBaseUrl: this.env.PUBLIC_BASE_URL,
       }),
-    });
+    };
+    if (modes.receptionMode === 'listen_only') {
+      realtime.send(buildRealtimeSessionUpdate({ instructions: listenOnlyInstructions }));
+      const receptionSession = new InquiryReceptionSession({
+        realtime,
+        store: createD1InquiryReceptionStore(storeDeps),
+        clock,
+        companyName,
+        greetingPrefix: greeting,
+        callerPhoneNumber: await d1InquiryCallRepository(sql).findCallerPhoneNumber(inquiryId),
+        recordingMode: modes.recordingMode,
+        tenantId: line.tenantId,
+        inquiryCallId: inquiryId,
+        reportAnswerFailure,
+        callEndedNotifier: noopCallEndedNotifier,
+      });
+      return this.acceptCaller(receptionSession, () => receptionSession.isFinished);
+    }
+    realtime.send(buildRealtimeSessionUpdate({ instructions: knowledgeInstructions(documents) }));
     const session = new InquiryCallSession({
       realtime,
-      store,
+      store: createD1InquiryCallStore(storeDeps),
       clock,
       isReceptionOpen: (utcIso) => isWithinReceptionHours(utcIso, line.receptionHours),
       outOfHoursGuidance: line.outOfHoursGuidance,
       publishedKnowledgeIds: documents.map((document) => document.id),
       reportAnswerFailure,
+      recordingMode: modes.recordingMode,
       texts: {
         greeting:
-          settings?.greetingText || `お電話ありがとうございます。${profile?.companyName ?? tenant.companyName}です。`,
+          modes.recordingMode === 'announce_recording'
+            ? `${greeting}${companyName}です。`
+            : settings?.greetingText || `${greeting}${companyName}です。`,
       },
     });
+    return this.acceptCaller(session, () => false);
+  }
 
+  private acceptCaller(
+    session: { handleSocketMessage(raw: string): Promise<string[]> },
+    isDone: () => boolean,
+  ): Response {
     const pair = new WebSocketPair();
     const caller = pair[1];
     caller.accept();
@@ -94,7 +127,7 @@ export class InquiryCallSessionDurableObject {
       const isStop = (JSON.parse(raw) as { event?: string }).event === 'stop';
       void session.handleSocketMessage(raw).then((messages) => {
         for (const message of messages) caller.send(message);
-        if (isStop) caller.close();
+        if (isStop || isDone()) caller.close();
       });
     });
     caller.addEventListener('close', () => {
@@ -103,3 +136,7 @@ export class InquiryCallSessionDurableObject {
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 }
+
+const noopCallEndedNotifier: CallEndedNotifier = {
+  notify: () => Promise.resolve(),
+};

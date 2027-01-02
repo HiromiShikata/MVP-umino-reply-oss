@@ -17,6 +17,7 @@ const call = (overrides: Partial<CallSummary>): CallSummary => ({
   handoffReason: null,
   handoffContactPhone: null,
   hasRecording: true,
+  reception: null,
   ...overrides,
 });
 

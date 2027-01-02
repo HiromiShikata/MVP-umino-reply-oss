@@ -37,6 +37,7 @@ export const toCallSummary = (row: CallRow): CallSummary => ({
   handoffReason: handoffReasonOf(row.handoffReason),
   handoffContactPhone: row.handoffContactPhone,
   hasRecording: row.recordingStorageKey !== null,
+  reception: row.reception,
 });
 
 export const callHandlers = ({ sql, runtime, recordings }: HandlerDependencies): HandlerMap => {

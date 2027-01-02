@@ -36,6 +36,7 @@ const createD1Database = (database: import('node:sqlite').DatabaseSync): D1Datab
 const createEnvironment = async (
   options: {
     inquiryServiceState?: string;
+    phoneReceptionState?: string;
     publicBaseUrl?: string;
     email?: { send: () => Promise<void> };
     mailFrom?: string;
@@ -50,6 +51,7 @@ const createEnvironment = async (
     INQUIRY_CALL_SESSION: { idFromName: vi.fn(), get: vi.fn() },
     TWILIO_AUTH_TOKEN: 'local-test-token',
     ...(options.inquiryServiceState === undefined ? {} : { INQUIRY_SERVICE_STATE: options.inquiryServiceState }),
+    ...(options.phoneReceptionState === undefined ? {} : { PHONE_RECEPTION_STATE: options.phoneReceptionState }),
     ...(options.publicBaseUrl === undefined ? {} : { PUBLIC_BASE_URL: options.publicBaseUrl }),
     ...(options.email === undefined ? {} : { EMAIL: options.email }),
     ...(options.mailFrom === undefined ? {} : { MAIL_FROM: options.mailFrom }),
@@ -77,6 +79,26 @@ const signInThroughWorker = async (env: Parameters<typeof worker.fetch>[1]) => {
 };
 
 describe('worker inquiry service release states', () => {
+  it.each([
+    {
+      name: 'reports the phone reception as released only for the released flag value',
+      flag: 'released',
+      expected: 'released',
+    },
+    { name: 'keeps the phone reception unreleased for any other flag value', flag: 'enabled', expected: 'unreleased' },
+    { name: 'keeps the phone reception unreleased when the flag is absent', flag: undefined, expected: 'unreleased' },
+  ] as const)('$name', async ({ flag, expected }) => {
+    const { env } = await createEnvironment({
+      inquiryServiceState: 'released',
+      phoneReceptionState: flag,
+      publicBaseUrl: 'https://reply.example.test',
+      email: { send: async () => undefined },
+      mailFrom: 'noreply@reply.example.test',
+    });
+    const release = await worker.fetch(new Request('https://reply.example.test/api/v1/service-release'), env);
+    await expect(release.json()).resolves.toMatchObject({ phoneReceptionState: expected });
+  });
+
   it('serves the released feature, widget, and phone paths when enabled', async () => {
     const { env } = await createEnvironment({
       inquiryServiceState: 'released',
@@ -88,7 +110,10 @@ describe('worker inquiry service release states', () => {
 
     const release = await worker.fetch(new Request('https://reply.example.test/api/v1/service-release'), env);
     expect(release.status).toBe(200);
-    await expect(release.json()).resolves.toEqual({ inquiryServiceState: 'released' });
+    await expect(release.json()).resolves.toEqual({
+      inquiryServiceState: 'released',
+      phoneReceptionState: 'unreleased',
+    });
 
     const inquiries = await worker.fetch(
       new Request(`https://reply.example.test/api/v1/tenants/${TENANT_SAMPLE_KOBO}/inquiries`, {

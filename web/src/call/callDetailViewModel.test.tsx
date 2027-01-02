@@ -14,6 +14,7 @@ const call = (overrides: Partial<CallSummary>): CallSummary => ({
   handoffReason: null,
   handoffContactPhone: null,
   hasRecording: true,
+  reception: null,
   ...overrides,
 });
 
@@ -149,5 +150,43 @@ describe('buildCallDetailViewModel', () => {
       segments: [],
     });
     expect(view.contactPhoneLabel).toBe('09012345678');
+  });
+});
+
+describe('buildCallDetailViewModel reception rows', () => {
+  it.each([
+    {
+      name: 'shows no reception section when the call has no reception',
+      reception: null,
+      expected: null,
+    },
+    {
+      name: 'shows the four captured items in order',
+      reception: {
+        purpose: '見積もりの依頼',
+        companyName: 'Sample Company',
+        personName: 'Sample Person',
+        callbackPhoneNumber: '03-0000-0000',
+      },
+      expected: [
+        { label: '用件', value: '見積もりの依頼' },
+        { label: '会社名', value: 'Sample Company' },
+        { label: 'お名前', value: 'Sample Person' },
+        { label: '折り返し先の電話番号', value: '03-0000-0000' },
+      ],
+    },
+    {
+      name: 'marks an item the caller did not give as not entered',
+      reception: { purpose: null, companyName: null, personName: null, callbackPhoneNumber: null },
+      expected: [
+        { label: '用件', value: '未入力' },
+        { label: '会社名', value: '未入力' },
+        { label: 'お名前', value: '未入力' },
+        { label: '折り返し先の電話番号', value: '未入力' },
+      ],
+    },
+  ])('$name', ({ reception, expected }) => {
+    const view = buildCallDetailViewModel({ tenantId: 't', call: call({ reception }), segments: [] });
+    expect(view.receptionRows).toEqual(expected);
   });
 });

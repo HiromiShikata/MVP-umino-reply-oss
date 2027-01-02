@@ -1,8 +1,11 @@
 import type { Permission } from '../../domain/entity/permission/Permission';
+import type { PhoneReceptionMode, PhoneRecordingMode } from '../../domain/entity/phone-line/PhoneLineModes';
 import type { InquiryServiceState } from '../../domain/entity/service-release/InquiryServiceState';
+import type { PhoneReceptionState } from '../../domain/entity/service-release/PhoneReceptionState';
 
 export interface ServiceReleaseReadResponse {
   readonly inquiryServiceState: InquiryServiceState;
+  readonly phoneReceptionState: PhoneReceptionState;
 }
 
 export interface ApiSessionUser {
@@ -258,6 +261,13 @@ export interface CallSummary {
   readonly handoffReason: 'outside_reception_hours' | 'ungrounded_answer' | 'monthly_ai_usage_limit' | null;
   readonly handoffContactPhone: string | null;
   readonly hasRecording: boolean;
+  readonly reception: CallReceptionSummary | null;
+}
+export interface CallReceptionSummary {
+  readonly purpose: string | null;
+  readonly companyName: string | null;
+  readonly personName: string | null;
+  readonly callbackPhoneNumber: string | null;
 }
 export interface CallListResponse {
   readonly calls: readonly CallSummary[];
@@ -325,6 +335,9 @@ export interface PhoneSettingsDto {
   readonly outOfHoursGuidance: string;
   readonly handoffDestination: string | null;
   readonly organizationId: string | null;
+  readonly receptionMode: PhoneReceptionMode;
+  readonly recordingMode: PhoneRecordingMode;
+  readonly receptionFeatureState: PhoneReceptionState;
 }
 
 export interface InvitationCreateRequest {

@@ -6,6 +6,7 @@ export interface CallsListRow {
   readonly startedLabel: string;
   readonly durationLabel: string;
   readonly title: string;
+  readonly receptionLabel: string | null;
   readonly status: CallSummary['status'];
   readonly statusLabel: string;
   readonly recordingLabel: string;
@@ -61,6 +62,11 @@ export const recordingLabelOf = (call: Pick<CallSummary, 'hasRecording' | 'recor
 export const transcriptLabelOf = (call: Pick<CallSummary, 'transcriptConsent'>): string =>
   call.transcriptConsent ? '文字起こしあり' : '文字起こしなし';
 
+export const receptionLabelOf = (call: Pick<CallSummary, 'reception'>): string | null =>
+  call.reception === null
+    ? null
+    : `${call.reception.companyName ?? '会社名未入力'} · ${call.reception.purpose ?? '用件未入力'}`;
+
 export const buildCallsListViewModel = (calls: readonly CallSummary[]): CallsListViewModel => {
   const totalSeconds = calls.reduce((sum, call) => sum + (call.durationSeconds ?? 0), 0);
   return {
@@ -73,6 +79,7 @@ export const buildCallsListViewModel = (calls: readonly CallSummary[]): CallsLis
       startedLabel: formatJstDateTime(call.startedAt),
       durationLabel: call.durationSeconds === null ? '—' : formatDuration(call.durationSeconds),
       title: callTitleOf(call),
+      receptionLabel: receptionLabelOf(call),
       status: call.status,
       statusLabel: statusLabels[call.status],
       recordingLabel: recordingLabelOf(call),

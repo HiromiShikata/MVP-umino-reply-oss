@@ -113,3 +113,31 @@ describe('PhoneSettingsForm criteria (design 11-settings-phone)', () => {
     expect(onSave).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('PhoneSettingsForm reception modes (released feature only)', () => {
+  const releasedDraft: PhoneSettingsDto = {
+    ...draft,
+    organizationId: null,
+    receptionMode: 'answer_registered',
+    recordingMode: 'ask_consent',
+    receptionFeatureState: 'released',
+  };
+
+  it.each([
+    { name: 'shows the two mode selectors when the feature is released', state: 'released', visible: true },
+    { name: 'hides the two mode selectors while the feature is unreleased', state: 'unreleased', visible: false },
+  ] as const)('$name', ({ state, visible }) => {
+    renderForm({ draft: { ...releasedDraft, receptionFeatureState: state } });
+    expect(screen.queryByLabelText('受付の方法') !== null).toBe(visible);
+    expect(screen.queryByLabelText('録音の案内') !== null).toBe(visible);
+  });
+
+  it('reports the chosen reception mode and recording mode through onDraftChange', () => {
+    const onDraftChange = vi.fn();
+    renderForm({ draft: releasedDraft, onDraftChange });
+    fireEvent.change(screen.getByLabelText('受付の方法'), { target: { value: 'listen_only' } });
+    expect(onDraftChange).toHaveBeenLastCalledWith(expect.objectContaining({ receptionMode: 'listen_only' }));
+    fireEvent.change(screen.getByLabelText('録音の案内'), { target: { value: 'announce_recording' } });
+    expect(onDraftChange).toHaveBeenLastCalledWith(expect.objectContaining({ recordingMode: 'announce_recording' }));
+  });
+});

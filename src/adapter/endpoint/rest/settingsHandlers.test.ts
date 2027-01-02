@@ -196,6 +196,44 @@ describe('phone settings handlers', () => {
     ]).toContainEqual({ receptionStartTime: body.receptionStartTime, receptionEndTime: body.receptionEndTime });
   });
 
+  it.each([
+    { name: 'reports the unreleased feature state while the flag is off', state: 'unreleased' },
+    { name: 'reports the released feature state while the flag is on', state: 'released' },
+  ] as const)('$name', async ({ state }) => {
+    const { app, db } = await createFixtureApp({ phoneReceptionState: state });
+    db.exec(readFileSync(resolve(process.cwd(), 'scripts/phone-simulator/seed-phone-test-data.sql'), 'utf8'));
+    const response = await app.request(`${base}/phone`, {
+      headers: { cookie: await signIn(app, SIGN_IN_EMAIL.owner) },
+    });
+    expect(await response.json()).toMatchObject({
+      receptionMode: 'answer_registered',
+      recordingMode: 'ask_consent',
+      receptionFeatureState: state,
+    });
+  });
+
+  it('saves the chosen reception mode and recording mode and returns them', async () => {
+    const { app, db } = await createFixtureApp({ phoneReceptionState: 'released' });
+    db.exec(readFileSync(resolve(process.cwd(), 'scripts/phone-simulator/seed-phone-test-data.sql'), 'utf8'));
+    const cookie = await signIn(app, SIGN_IN_EMAIL.owner);
+    const current = (await (await app.request(`${base}/phone`, { headers: { cookie } })).json()) as Record<
+      string,
+      unknown
+    >;
+    const saved = await app.request(
+      `${base}/phone`,
+      jsonPut(cookie, {
+        ...current,
+        receptionMode: 'listen_only',
+        recordingMode: 'announce_recording',
+      }),
+    );
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toMatchObject({ receptionMode: 'listen_only', recordingMode: 'announce_recording' });
+    const reread = await app.request(`${base}/phone`, { headers: { cookie } });
+    expect(await reread.json()).toMatchObject({ receptionMode: 'listen_only', recordingMode: 'announce_recording' });
+  });
+
   it('shows no phone number while the tenant has none, and saves reception hours and guidance', async () => {
     const { app, db } = await createFixtureApp();
     db.exec(
