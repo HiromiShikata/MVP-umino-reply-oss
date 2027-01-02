@@ -36,7 +36,7 @@ export const d1KnowledgeDocumentRepository = (sql: SqlClient): KnowledgeDocument
   },
   async listPublished(tenantId) {
     const rows = await sql.all<KnowledgeDocumentRow>(
-      `SELECT ${SELECT_COLUMNS} FROM knowledge_documents WHERE tenant_id = ? AND status = 'published' ORDER BY id`,
+      `SELECT ${SELECT_COLUMNS} FROM knowledge_documents WHERE tenant_id = ? AND status = 'published' AND answer_audience = 'everyone' ORDER BY id`,
       [tenantId],
     );
     return rows.map(toDocument);
