@@ -7,9 +7,11 @@ export const phoneNumberAssignmentHandlers = ({ sql, phoneNumberPoolEnabled }: H
   const phoneNumberPoolRepository = d1PhoneNumberPoolRepository(sql);
   return {
     'settings.phoneNumberAssignment.read': async (c) => {
-      if (phoneNumberPoolEnabled !== true) return apiError(c, 'not_found');
       if (c.get('session') === null) return apiError(c, 'unauthenticated');
-      const assignment = await phoneNumberPoolRepository.findActiveAssignment(c.req.param('tenantId') ?? '');
+      const assignment =
+        phoneNumberPoolEnabled === true
+          ? await phoneNumberPoolRepository.findActiveAssignment(c.req.param('tenantId') ?? '')
+          : null;
       const response: TenantPhoneNumberAssignmentResponse = {
         assignment:
           assignment === null ? null : { phoneNumber: assignment.phoneNumber, assignedAt: assignment.assignedAt },
