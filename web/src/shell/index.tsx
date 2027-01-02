@@ -5,6 +5,7 @@ import { TenantScreenForbidden } from '../shared/presentation/TenantScreenForbid
 import { BottomNavigation } from './adapter/presentation/BottomNavigation';
 import { Header } from './adapter/presentation/Header';
 import { MenuSheet } from './adapter/presentation/MenuSheet';
+import { ShellFrame } from './adapter/presentation/ShellFrame';
 import { SideNavigation } from './adapter/presentation/SideNavigation';
 import { UserMenu } from './adapter/presentation/UserMenu';
 import { signOutRequest, useCurrentSession } from './adapter/repository/useCurrentSession';
@@ -43,16 +44,17 @@ export const AppShell = ({
   const menuItems = allowedItems.filter((item) => !isBottomItem(item));
   const menuActive = menuOpen || menuItems.some((item) => pathname.startsWith(item.path));
   return (
-    <div className="grid min-h-screen grid-rows-[64px_1fr] sm:grid-cols-[183px_1fr]">
-      <div className="sm:col-span-2">
-        <Header userMenu={<UserMenu displayName={session.user.displayName} onSignOut={signOut} />} />
-      </div>
-      <SideNavigation items={allowedItems} />
-      <main className="min-w-0 p-4 pb-24 sm:p-8 sm:pb-8">
-        {isOperator && isTenantScreenPath(pathname) ? <TenantScreenForbidden title="テナント画面" /> : <Outlet />}
-      </main>
-      <BottomNavigation items={bottomItems} onMenu={() => setMenuOpen((open) => !open)} menuActive={menuActive} />
-      {menuOpen ? <MenuSheet items={menuItems} onClose={() => setMenuOpen(false)} /> : null}
-    </div>
+    <ShellFrame
+      header={<Header userMenu={<UserMenu displayName={session.user.displayName} onSignOut={signOut} />} />}
+      side={<SideNavigation items={allowedItems} />}
+      overlays={
+        <>
+          <BottomNavigation items={bottomItems} onMenu={() => setMenuOpen((open) => !open)} menuActive={menuActive} />
+          {menuOpen ? <MenuSheet items={menuItems} onClose={() => setMenuOpen(false)} /> : null}
+        </>
+      }
+    >
+      {isOperator && isTenantScreenPath(pathname) ? <TenantScreenForbidden title="テナント画面" /> : <Outlet />}
+    </ShellFrame>
   );
 };
