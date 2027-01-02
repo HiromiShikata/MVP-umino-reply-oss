@@ -1,4 +1,4 @@
-export type MailKind = 'visitorReply' | 'staffHandoffNotice' | 'invitation';
+export type MailKind = 'visitorReply' | 'staffHandoffNotice' | 'invitation' | 'callNotification';
 
 export interface MailMessage {
   readonly kind: MailKind;

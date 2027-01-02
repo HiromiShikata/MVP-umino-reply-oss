@@ -9,9 +9,13 @@ export const inquiryHandoffStaffNotify =
     readonly recipientRepository: RecipientRepository;
     readonly mailPort: MailPort;
     readonly publicBaseUrl: string;
+    readonly recipientFilter?: (
+      recipients: readonly { readonly email: string; readonly displayName: string }[],
+    ) => Promise<readonly { readonly email: string; readonly displayName: string }[]>;
   }) =>
   async (input: { readonly inquiryId: string; readonly handoffReason: string }): Promise<number> => {
-    const recipients = await deps.recipientRepository.listNoticeRecipients(input.inquiryId);
+    const listed = await deps.recipientRepository.listNoticeRecipients(input.inquiryId);
+    const recipients = deps.recipientFilter === undefined ? listed : await deps.recipientFilter(listed);
     const errors: unknown[] = [];
     let sent = 0;
     await Promise.all(

@@ -122,7 +122,10 @@ Nothing in this section runs automatically: the repository has only the CI workf
    - `OPENAI_API_KEY`, when the web and phone answer features are used.
    - `TWILIO_AUTH_TOKEN`, when the phone route is used.
 
-   `GOOGLE_CLIENT_ID` (Google sign-in) is optional and is read as a variable; add it to `env.production` if you use it.
+- `NOTIFICATION_WEBHOOK_KEY`, a secret of at least 32 characters used to encrypt notification webhook URLs. Webhook destinations cannot be registered when it is absent or shorter.
+
+  `GOOGLE_CLIENT_ID` (Google sign-in) is optional and is read as a variable; add it to `env.production` if you use it.
+
 5. Export `OPERATOR_ERROR_MAIL_TO` in the shell, because the check reads it from the environment and not from
    `wrangler.jsonc`. Then apply the migrations to the remote database, build the web app, and deploy the production environment:
 

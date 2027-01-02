@@ -30,6 +30,8 @@ export interface HandlerDependencies {
   readonly invitationCreatedAt?: string;
   readonly recordings: RecordingFileStore;
   readonly reportUnexpectedError?: (error: unknown) => Promise<void>;
+  readonly notificationWebhookKey?: string;
+  readonly notificationFetch?: typeof fetch;
 }
 
 export type Handler = (c: Context<AppBindings>) => Promise<Response>;

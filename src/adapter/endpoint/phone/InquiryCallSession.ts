@@ -53,6 +53,9 @@ export interface InquirySessionDeps {
   readonly texts?: {
     readonly greeting: string;
   };
+  readonly callEndedNotifier?: import('../../../domain/usecase/adapter-interface/CallEndedNotifier').CallEndedNotifier;
+  readonly tenantId?: string;
+  readonly inquiryCallId?: string;
 }
 
 interface TwilioMessage {
@@ -126,6 +129,12 @@ export class InquiryCallSession {
     } else if (message.event === 'stop') {
       this.ended = true;
       await this.deps.store.endCall(this.deps.clock());
+      if (
+        this.deps.callEndedNotifier !== undefined &&
+        this.deps.tenantId !== undefined &&
+        this.deps.inquiryCallId !== undefined
+      )
+        await this.deps.callEndedNotifier.notify({ tenantId: this.deps.tenantId, inquiryId: this.deps.inquiryCallId });
       this.deps.realtime.close();
     }
     return this.outbound.splice(0);

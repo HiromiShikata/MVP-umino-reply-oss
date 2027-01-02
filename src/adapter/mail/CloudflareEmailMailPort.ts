@@ -20,7 +20,7 @@ export const cloudflareEmailMailPort = (input: MailInput): MailPort => {
   const outbox = d1OutboxMailPort(input);
   return {
     async send(mail) {
-      if (mail.kind !== 'invitation') return outbox.send(mail);
+      if (mail.kind !== 'invitation' && mail.kind !== 'callNotification') return outbox.send(mail);
       await input.email.send({ from: input.from, to: mail.to, subject: mail.subject, text: mail.body });
     },
   };

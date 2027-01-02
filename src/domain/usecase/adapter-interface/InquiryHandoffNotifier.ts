@@ -1,3 +1,3 @@
 export interface InquiryHandoffNotifier {
-  notify(handoff: { tenantId: string; inquiryId: string }): Promise<void>;
+  notify(handoff: { tenantId: string; inquiryId: string; skipNotificationDestinationEmails?: boolean }): Promise<void>;
 }
