@@ -4,7 +4,7 @@ describe('acceptance not-run gate', () => {
   it.each([
     {
       name: 'a log with no NOT RUN item has no names',
-      log: 'ITEM phone: PASS (p90 1200 ms)\nRESULT: 1 passed, 0 failed, 0 not run\n',
+      log: 'ITEM phone-own-processing: PASS (p90 1200 ms)\nRESULT: 1 passed, 0 failed, 0 not run\n',
       expected: [],
     },
     {
@@ -14,8 +14,8 @@ describe('acceptance not-run gate', () => {
     },
     {
       name: 'every NOT RUN item is named in order and other lines are ignored',
-      log: 'ITEM speed-product-owned: NOT RUN (no run)\nITEM phone: PASS\nITEM press: NOT RUN\n',
-      expected: ['speed-product-owned', 'press'],
+      log: 'ITEM web-own-processing: NOT RUN (no run)\nITEM phone-own-processing: PASS\nITEM press: NOT RUN\n',
+      expected: ['web-own-processing', 'press'],
     },
     {
       name: 'an item outside this job (not selected by --only) is not counted',

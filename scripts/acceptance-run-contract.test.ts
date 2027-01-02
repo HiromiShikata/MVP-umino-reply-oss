@@ -39,7 +39,7 @@ describe('acceptance runner contract decisions', () => {
       { itemName: 'grounding', detail: 'grounding detail', expected: 'grounding detail; answered by the AI stand-in' },
       { itemName: 'injection', detail: 'injection detail', expected: 'injection detail; answered by the AI stand-in' },
       {
-        itemName: 'phone',
+        itemName: 'phone-own-processing',
         detail: 'phone detail',
         expected: "phone detail; answered by the AI stand-in; not judged: the AI's answer time",
       },

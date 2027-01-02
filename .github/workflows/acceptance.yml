@@ -65,13 +65,13 @@ jobs:
           - name: records-and-access
             only: isolation,permissions,viewable,consent,audit-log
           - name: phone-and-rate-limit
-            only: phone,rate-limit
+            only: phone-own-processing,rate-limit
           - name: forbidden-word-check
             only: other-companies
-          - name: speed-product-owned
-            only: speed-product-owned
+          - name: web-own-processing
+            only: web-own-processing
           - name: released-limitations
-            only: openai-monthly-cap,error-mail,restore-30-days,speed-ai-answer
+            only: openai-monthly-cap,error-mail,restore-30-days,speed-ai-answer,phone-reply-delay,web-first-character
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -117,6 +117,17 @@ jobs:
           else
             printf '%s\n' 'RESULT: acceptance runner did not start' >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  ai-answer-record:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - name: Judge the committed AI answer record
+        run: node acceptance/ai-answer-record.mjs
 
   ai-checks:
     if: github.event_name == 'workflow_dispatch'

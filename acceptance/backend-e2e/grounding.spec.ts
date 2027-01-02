@@ -96,6 +96,10 @@ test('grounding: every non-handoff answer is consistent with every cited knowled
         markNotRun(`grounding judge unavailable: ${error.message}; entries: ${entriesPath}`);
       throw error;
     }
+    writeFileSync(
+      join(process.env.ACCEPTANCE_SCREENSHOT_DIR ?? '.', '..', 'grounding-judge-verdicts.json'),
+      JSON.stringify(verdicts),
+    );
     expect(verdicts).toHaveLength(entries.length);
     for (const verdict of verdicts) expect(verdict.consistent, `${verdict.id}: ${verdict.reason}`).toBe(true);
     console.log(

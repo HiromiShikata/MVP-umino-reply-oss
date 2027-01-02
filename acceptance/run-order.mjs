@@ -1,4 +1,4 @@
-const measuredAlone = new Set(['speed-product-owned', 'rate-limit']);
+const measuredAlone = new Set(['web-own-processing', 'rate-limit']);
 
 export const planPhases = (items) => {
   const last = items.filter((item) => measuredAlone.has(item.name));

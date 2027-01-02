@@ -1,4 +1,4 @@
-const answerEngineItems = new Set(['grounding', 'injection', 'speed-product-owned']);
+const answerEngineItems = new Set(['grounding', 'injection', 'web-own-processing']);
 
 export const failedAnswerCount = (log) =>
   log.split(/\r?\n/).filter((line) => line.includes('answer engine failed:')).length;

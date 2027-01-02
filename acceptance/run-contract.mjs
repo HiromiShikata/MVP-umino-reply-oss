@@ -14,7 +14,8 @@ export const answerFailureCount = ({ logFailures, storedFailuresBefore, storedFa
 
 export const standInDetail = (itemName, detail) => {
   if (itemName === 'grounding' || itemName === 'injection') return `${detail}; answered by the AI stand-in`;
-  if (itemName === 'phone') return `${detail}; answered by the AI stand-in; not judged: the AI's answer time`;
+  if (itemName === 'phone-own-processing')
+    return `${detail}; answered by the AI stand-in; not judged: the AI's answer time`;
   return detail;
 };
 

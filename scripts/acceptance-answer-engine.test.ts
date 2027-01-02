@@ -8,7 +8,7 @@ describe('answer engine acceptance verdict', () => {
     expect(answerEngine.failedAnswerCount('ok\nanswer engine failed: HTTP 401\nanswer engine failed: timeout')).toBe(2);
 
     const result = { status: 'PASS', detail: 'all checks passed', evidence: 'run-1' } satisfies AnswerResult;
-    for (const itemName of ['grounding', 'injection', 'speed-product-owned']) {
+    for (const itemName of ['grounding', 'injection', 'web-own-processing']) {
       expect(answerEngine.withAnswerEngineVerdict(itemName, result, 2)).toEqual({
         ...result,
         status: 'FAIL',

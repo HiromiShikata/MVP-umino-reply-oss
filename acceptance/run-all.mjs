@@ -14,6 +14,7 @@ import { createConnection, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { RECORD_COMMAND, writeAiAnswerRecord } from './ai-answer-record.mjs';
 import { startAiGate } from './ai-gate.mjs';
 import { failedAnswerCount, withAnswerEngineVerdict } from './answer-engine.mjs';
 import { resolveInputs } from './inputs.mjs';
@@ -67,7 +68,8 @@ const redactForbiddenOutput = (output) =>
 const { trialQuestions, phoneSimulator, canaryFile } = resolveInputs(options, acceptanceRoot);
 const onlyNames = options.get('only')?.split(',');
 const usePhone =
-  onlyNames === undefined || onlyNames.some((name) => name === 'phone' || name === 'consent' || name === 'screens');
+  onlyNames === undefined ||
+  onlyNames.some((name) => name === 'phone-own-processing' || name === 'consent' || name === 'screens');
 const project = options.get('project');
 const repoRoot = resolve(options.get('product-dir') ?? join(acceptanceRoot, '..'));
 const aiBaseUrl = options.get('ai-base-url');
@@ -162,7 +164,7 @@ const items = [
     serial: true,
   },
   { name: 'isolation', files: ['backend-e2e/isolation.spec.ts'] },
-  { name: 'phone', files: ['backend-e2e/phone.spec.ts'] },
+  { name: 'phone-own-processing', files: ['backend-e2e/phone.spec.ts'] },
   {
     name: 'permissions',
     files: ['backend-e2e/permissions.spec.ts', 'permissions.spec.ts'],
@@ -173,7 +175,7 @@ const items = [
   { name: 'consent', files: ['backend-e2e/consent.spec.ts'], needsRecords: true },
   { name: 'audit-log', files: ['backend-e2e/audit-log.spec.ts'] },
   { name: 'other-companies', files: ['other-companies.spec.ts'], needsRecords: true, serial: true },
-  { name: 'speed-product-owned', files: ['backend-e2e/speed.spec.ts', 'speed-stub.spec.ts'], serial: true },
+  { name: 'web-own-processing', files: ['backend-e2e/speed.spec.ts', 'speed-stub.spec.ts'], serial: true },
   { name: 'rate-limit', files: ['backend-e2e/rate-limit.spec.ts'], serial: true },
   {
     name: 'openai-monthly-cap',
@@ -190,6 +192,14 @@ const items = [
   {
     name: 'speed-ai-answer',
     fixed: "the AI's answer time needs the released product's AI; it is not judged in this run",
+  },
+  {
+    name: 'phone-reply-delay',
+    fixed: 'the phone reply delay is measured with the released answer engine; it is not measured in this run',
+  },
+  {
+    name: 'web-first-character',
+    fixed: 'the first character time is measured with the released answer engine; it is not measured in this run',
   },
 ];
 
@@ -742,7 +752,7 @@ const stoppedReason = (item) => {
     }
     return `the product server stopped at ${serverRecord.exit.at} (code ${serverRecord.exit.code}, signal ${serverRecord.exit.signal}); see wrangler.server.log`;
   }
-  if (item?.name === 'phone' && phoneStandInRecord?.exit !== undefined) {
+  if (item?.name === 'phone-own-processing' && phoneStandInRecord?.exit !== undefined) {
     if (!phoneDownReported) {
       phoneDownReported = true;
       console.log(
@@ -801,7 +811,7 @@ const outcomeOf = (item) => {
   if (prerequisite !== null) return { status: 'NOT RUN', detail: prerequisite };
   if (item.fixed) return { status: 'NOT RUN', detail: item.fixed };
   if (setupFailure) return { status: 'FAIL', detail: 'setup failed; see the run directory log' };
-  if (item.name === 'phone' && phoneSetupFailure)
+  if (item.name === 'phone-own-processing' && phoneSetupFailure)
     return { status: 'FAIL', detail: 'phone stand-in setup failed; see the run directory log' };
   if (walkFailure && (item.name === 'screens' || item.name === 'viewable'))
     return { status: 'FAIL', detail: 'walk records failed; see the run directory log' };
@@ -823,7 +833,7 @@ const execute = async (item) => {
     results.set(item.name, { status: 'NOT RUN', detail: reason, log: '', seconds: 0 });
     return;
   }
-  aiGate?.answerInstantly(item.name === 'speed-product-owned' && aiBaseUrl === undefined);
+  aiGate?.answerInstantly(item.name === 'web-own-processing' && aiBaseUrl === undefined);
   const storedFailuresBefore = ['grounding', 'injection'].includes(item.name) ? storedAnswerFailureCount() : 0;
   const outcome = await runItem(item);
   const storedFailuresAfter = ['grounding', 'injection'].includes(item.name) ? storedAnswerFailureCount() : 0;
@@ -842,7 +852,7 @@ const execute = async (item) => {
   const status = reasonAfter ? 'FAIL' : answerEngineVerdict.status;
   const detail = reasonAfter ? `${reasonAfter}; the item was running` : answerEngineVerdict.detail;
   const speedP90 =
-    item.name === 'speed-product-owned'
+    item.name === 'web-own-processing'
       ? existsSync(join(logDirectory, 'speed-result.txt'))
         ? readFileSync(join(logDirectory, 'speed-result.txt'), 'utf8').trim()
         : undefined
@@ -897,4 +907,31 @@ const count = (status) => [...results.values()].filter((result) => result.status
 console.log(
   `RESULT: ${count('PASS')} passed, ${count('FAIL')} failed, ${count('NOT RUN')} not run; screenshots=${screenshotDirectory}; run=${dataDirectory}`,
 );
+const recordTarget = options.get('record-ai-answers');
+if (recordTarget !== undefined) {
+  const recorded = ['grounding', 'injection'].every((name) => results.get(name)?.status !== 'NOT RUN');
+  if (!recorded || aiBaseUrl === undefined) {
+    console.log(
+      `RECORD NOT WRITTEN: the grounding and injection items must run against --ai-base-url; ${RECORD_COMMAND}`,
+    );
+    process.exitCode = 1;
+  } else {
+    const result = writeAiAnswerRecord({
+      root: repoRoot,
+      runDirectory: dataDirectory,
+      questions: JSON.parse(readFileSync(trialQuestions, 'utf8')),
+      aiBaseUrl,
+      target: recordTarget,
+      readFile: (path) => readFileSync(path, 'utf8'),
+      write: (path, text) => {
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, text);
+      },
+      now: new Date().toISOString(),
+    });
+    console.log(
+      `RECORD WRITTEN: ${recordTarget} grounding=${result.grounding} injection=${result.injection} missing=${result.missing.length}`,
+    );
+  }
+}
 process.exit(finalExitCode(results, serverStoppedDuringRun));
