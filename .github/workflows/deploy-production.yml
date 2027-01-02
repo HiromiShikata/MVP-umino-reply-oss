@@ -37,6 +37,8 @@ jobs:
           PRODUCT_NAME: ${{ vars.PRODUCT_NAME }}
           COMPANY_NAME: ${{ vars.COMPANY_NAME }}
           COMPANY_LOGO_SVG: ${{ vars.COMPANY_LOGO_SVG }}
+          COMPANY_SYMBOL_SVG: ${{ vars.COMPANY_SYMBOL_SVG }}
+          COMPANY_SYMBOL_REVERSE_SVG: ${{ vars.COMPANY_SYMBOL_REVERSE_SVG }}
           GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -53,6 +55,8 @@ jobs:
           PRODUCT_NAME: ${{ vars.PRODUCT_NAME }}
           COMPANY_NAME: ${{ vars.COMPANY_NAME }}
           COMPANY_LOGO_SVG: ${{ vars.COMPANY_LOGO_SVG }}
+          COMPANY_SYMBOL_SVG: ${{ vars.COMPANY_SYMBOL_SVG }}
+          COMPANY_SYMBOL_REVERSE_SVG: ${{ vars.COMPANY_SYMBOL_REVERSE_SVG }}
         run: npx vite build
       - name: Dry run the production Worker upload without uploading
         env:
@@ -93,6 +97,8 @@ jobs:
           PRODUCT_NAME: ${{ vars.PRODUCT_NAME }}
           COMPANY_NAME: ${{ vars.COMPANY_NAME }}
           COMPANY_LOGO_SVG: ${{ vars.COMPANY_LOGO_SVG }}
+          COMPANY_SYMBOL_SVG: ${{ vars.COMPANY_SYMBOL_SVG }}
+          COMPANY_SYMBOL_REVERSE_SVG: ${{ vars.COMPANY_SYMBOL_REVERSE_SVG }}
           GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

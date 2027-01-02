@@ -143,6 +143,8 @@ npx wrangler r2 bucket create <R2_BUCKET_NAME>
 | `GOOGLE_CLIENT_ID`      | Required. Google client ID for Google sign-in                                                                                                                     |
 | `COMPANY_NAME`          | Required. Company name shown on the login and invitation screens, and as their logo text. A local start shows the sample company name                             |
 | `COMPANY_LOGO_SVG`      | Required. Text of the company logo as an SVG file (at most 48 KB). It is shown only as an `<img>` source, never inlined. A local start shows the sample logo      |
+| `COMPANY_SYMBOL_SVG`    | Required. Text of the company symbol as an SVG file for a white background, such as the header. It is shown only as an `<img>` source. A local start shows the sample symbol|
+| `COMPANY_SYMBOL_REVERSE_SVG`| Required. Text of the company symbol as an SVG file for a coloured background, such as the question-form header. It is shown only as an `<img>` source. A local start shows the sample symbol|
 
 ### Secrets of the `production` environment
 

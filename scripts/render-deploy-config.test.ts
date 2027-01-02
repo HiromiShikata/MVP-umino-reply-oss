@@ -31,6 +31,8 @@ const completeEnvironment = (): Record<string, string> => ({
   PRODUCT_NAME: 'Example Reply',
   COMPANY_NAME: 'Example Co.',
   COMPANY_LOGO_SVG: '<svg xmlns="http://www.w3.org/2000/svg"></svg>',
+  COMPANY_SYMBOL_SVG: '<svg xmlns="http://www.w3.org/2000/svg"></svg>',
+  COMPANY_SYMBOL_REVERSE_SVG: '<svg xmlns="http://www.w3.org/2000/svg"></svg>',
   D1_DATABASE_NAME: 'example-reply',
   D1_DATABASE_ID: '12345678-1234-1234-1234-123456789012',
   R2_BUCKET_NAME: 'example-reply-recordings',
@@ -96,6 +98,13 @@ describe('renderDeployConfig', () => {
     const environment = { ...completeEnvironment(), COMPANY_NAME: '', COMPANY_LOGO_SVG: undefined };
     const result = renderDeployConfig(base, environment);
     expect(result).toEqual({ ok: false, missing: ['COMPANY_NAME', 'COMPANY_LOGO_SVG'] });
+  });
+
+  it('stops before any change when either company symbol is missing, so the sample symbols never reach production', () => {
+    const withoutSymbol = { ...completeEnvironment(), COMPANY_SYMBOL_SVG: undefined };
+    expect(renderDeployConfig(base, withoutSymbol)).toEqual({ ok: false, missing: ['COMPANY_SYMBOL_SVG'] });
+    const withoutReverse = { ...completeEnvironment(), COMPANY_SYMBOL_REVERSE_SVG: ' ' };
+    expect(renderDeployConfig(base, withoutReverse)).toEqual({ ok: false, missing: ['COMPANY_SYMBOL_REVERSE_SVG'] });
   });
 
   it('never puts a value into the report of missing names', () => {

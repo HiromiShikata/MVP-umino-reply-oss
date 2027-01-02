@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { COMPANY_SYMBOL_REVERSE_SRC } from '@/shared/companyBranding';
 import type { VisitorWidgetDto } from '../../../../../src/contract/v1/dto';
 import type { WidgetMessage } from '../../domain/WidgetMessage';
 import { WidgetPanel, type WidgetPanelProps } from './WidgetPanel';
@@ -179,5 +180,11 @@ describe('widget conversation', () => {
     expect(screen.getByLabelText('メールアドレスか電話番号')).toBeTruthy();
     expect((screen.getByRole('textbox', { name: '質問を入力' }) as HTMLInputElement).disabled).toBe(false);
     expect(screen.queryByText('現在はお問い合わせを受け付けていません。')).toBeNull();
+  });
+
+  it('shows the company symbol configured for a coloured background in the panel header', () => {
+    const { container } = render(<WidgetPanel {...props()} />);
+    const symbol = container.querySelector('header img');
+    expect(symbol?.getAttribute('src')).toBe(COMPANY_SYMBOL_REVERSE_SRC);
   });
 });

@@ -3,6 +3,13 @@ import { defineConfig } from 'vitest/config';
 import { companyBrandingOf } from './scripts/company-branding.ts';
 import { productNameOf } from './src/domain/policy/ProductName.ts';
 
+const companyBranding = companyBrandingOf({
+  name: process.env.COMPANY_NAME,
+  logoSvg: process.env.COMPANY_LOGO_SVG,
+  symbolSvg: process.env.COMPANY_SYMBOL_SVG,
+  symbolReverseSvg: process.env.COMPANY_SYMBOL_REVERSE_SVG,
+});
+
 const webSourceAlias = { '@': fileURLToPath(new URL('./web/src', import.meta.url)) };
 
 export default defineConfig({
@@ -25,12 +32,10 @@ export default defineConfig({
         },
         define: {
           __PRODUCT_NAME__: JSON.stringify(productNameOf(process.env.PRODUCT_NAME)),
-          __COMPANY_NAME__: JSON.stringify(
-            companyBrandingOf({ name: process.env.COMPANY_NAME, logoSvg: process.env.COMPANY_LOGO_SVG }).name,
-          ),
-          __COMPANY_LOGO_SRC__: JSON.stringify(
-            companyBrandingOf({ name: process.env.COMPANY_NAME, logoSvg: process.env.COMPANY_LOGO_SVG }).logoSrc,
-          ),
+          __COMPANY_NAME__: JSON.stringify(companyBranding.name),
+          __COMPANY_LOGO_SRC__: JSON.stringify(companyBranding.logoSrc),
+          __COMPANY_SYMBOL_SRC__: JSON.stringify(companyBranding.symbolSrc),
+          __COMPANY_SYMBOL_REVERSE_SRC__: JSON.stringify(companyBranding.symbolReverseSrc),
         },
       },
     ],

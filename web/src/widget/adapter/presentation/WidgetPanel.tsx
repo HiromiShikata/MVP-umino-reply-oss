@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { COMPANY_SYMBOL_REVERSE_SRC } from '@/shared/companyBranding';
 import { X } from '@/shared/presentation/LucideIcons';
 import type { VisitorWidgetDto } from '../../../../../src/contract/v1/dto';
 import {
@@ -61,7 +62,7 @@ export const WidgetPanel = ({
   return (
     <>
       <header className="flex items-center gap-3 bg-primary px-4 py-3 text-on-primary">
-        <img src="/symbol-reverse.svg" alt="" className="size-8 shrink-0" />
+        <img src={COMPANY_SYMBOL_REVERSE_SRC} alt="" className="size-8 shrink-0" />
         <span className="truncate text-base font-bold">{widget.companyName}</span>
         {onClose === undefined ? null : (
           <button
