@@ -17,6 +17,11 @@ on:
       - 'tsconfig*.json'
       - '.github/workflows/acceptance.yml'
   workflow_dispatch:
+    inputs:
+      ai_base_url:
+        description: 'Local AI address (http://127.0.0.1:<port> or http://localhost:<port>), required for the AI items'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -61,12 +66,10 @@ jobs:
             only: isolation,permissions,viewable,consent,audit-log
           - name: phone-and-rate-limit
             only: phone,rate-limit
-          - name: ai-checks
-            only: grounding,injection
           - name: forbidden-word-check
             only: other-companies
-          - name: speed
-            only: speed
+          - name: speed-product-owned
+            only: speed-product-owned
           - name: released-limitations
             only: openai-monthly-cap,error-mail,restore-30-days,speed-ai-answer
     steps:
@@ -104,7 +107,7 @@ jobs:
           fi
           exit "$status"
       - name: Fail when a pre-publication item is not judged
-        if: matrix.name == 'ai-checks' || matrix.name == 'speed'
+        if: matrix.name == 'speed-product-owned'
         run: |
           if grep -E '^ITEM .*: NOT RUN' "$RUNNER_TEMP/acceptance-run.log"; then
             echo "::error::a pre-publication item is NOT RUN in this run; NOT RUN is not a pass, so this gate stays red until the released AI judges it"
@@ -115,6 +118,58 @@ jobs:
         run: |
           if [ -f "$RUNNER_TEMP/acceptance-run.log" ]; then
             grep -E '^(ITEM |RESULT:|forbidden-word hit: )' "$RUNNER_TEMP/acceptance-run.log" >> "$GITHUB_STEP_SUMMARY" || true
+          else
+            printf '%s\n' 'RESULT: acceptance runner did not start' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  ai-checks:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    container: mcr.microsoft.com/playwright:v1.66.1-noble
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Require an AI address
+        env:
+          AI_BASE_URL: ${{ inputs.ai_base_url }}
+        run: |
+          if [ -z "$AI_BASE_URL" ]; then
+            echo "::error::the AI items need an AI address; start this workflow manually with ai_base_url set"
+            exit 1
+          fi
+      - name: Run the AI items
+        env:
+          AI_BASE_URL: ${{ inputs.ai_base_url }}
+        run: |
+          set +e
+          npm run acceptance -- --only grounding,injection --ai-base-url "$AI_BASE_URL" > "$RUNNER_TEMP/acceptance-run.log" 2>&1
+          status=$?
+          grep -E '^(RUN DIRECTORY|ITEM |SLOWEST:|RESULT:)' "$RUNNER_TEMP/acceptance-run.log" || true
+          exit "$status"
+      - name: Fail when an AI item is not judged
+        if: always()
+        run: |
+          if [ ! -f "$RUNNER_TEMP/acceptance-run.log" ] || grep -E '^ITEM .*: NOT RUN' "$RUNNER_TEMP/acceptance-run.log"; then
+            echo "::error::an AI item is NOT RUN in this run; NOT RUN is not a pass"
+            exit 1
+          fi
+      - name: Add acceptance summary
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/acceptance-run.log" ]; then
+            grep -E '^(ITEM |RESULT:)' "$RUNNER_TEMP/acceptance-run.log" >> "$GITHUB_STEP_SUMMARY" || true
           else
             printf '%s\n' 'RESULT: acceptance runner did not start' >> "$GITHUB_STEP_SUMMARY"
           fi

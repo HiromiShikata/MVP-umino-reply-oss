@@ -10,7 +10,7 @@ describe('acceptance run order', () => {
       { name: 'phone', serial: true },
       { name: 'consent', needsRecords: true },
       { name: 'press' },
-      { name: 'speed', serial: true },
+      { name: 'speed-product-owned', serial: true },
       { name: 'rate-limit', serial: true },
     ];
     const phases = planPhases(items);
@@ -23,8 +23,8 @@ describe('acceptance run order', () => {
     for (const phase of phases) {
       if (phase.items.some((item) => item.serial)) expect(phase.concurrent).toBe(false);
     }
-    for (const item of items.filter(({ name }) => name !== 'speed' && name !== 'rate-limit')) {
-      expect(phaseOf('speed')).toBeGreaterThan(phaseOf(item.name));
+    for (const item of items.filter(({ name }) => name !== 'speed-product-owned' && name !== 'rate-limit')) {
+      expect(phaseOf('speed-product-owned')).toBeGreaterThan(phaseOf(item.name));
       expect(phaseOf('rate-limit')).toBeGreaterThan(phaseOf(item.name));
     }
   });

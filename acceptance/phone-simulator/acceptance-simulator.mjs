@@ -7,6 +7,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const LINE = '+15550100001';
 const ANSWER_YES = 'はい';
 const ANSWER_NO = 'いいえ';
+const ANSWER_UNCLEAR = 'うーん';
 const CLOSING = 'ありがとうございます';
 
 const requireEnvironment = (name) => {
@@ -24,8 +25,13 @@ const readLogLines = (logPath) => {
 };
 
 const stepsFor = (scenario, questions) => {
-  const steps = [{ utt: scenario.recordingConsent === 'accept' ? ANSWER_YES : ANSWER_NO, silence: 5 }];
-  if (scenario.recordingConsent === 'refuse') {
+  const recordingAnswers = {
+    accept: [ANSWER_YES],
+    refuse: [ANSWER_NO],
+    unclear: [ANSWER_UNCLEAR, ANSWER_UNCLEAR, ANSWER_UNCLEAR],
+  }[scenario.recordingConsent];
+  const steps = recordingAnswers.map((utt) => ({ utt, silence: 5 }));
+  if (scenario.recordingConsent !== 'accept') {
     steps.push({ utt: scenario.transcriptConsent === 'accept' ? ANSWER_YES : ANSWER_NO, silence: 5 });
   }
   for (const question of questions) steps.push({ utt: question, silence: 25 });

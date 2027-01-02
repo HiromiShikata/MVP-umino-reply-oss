@@ -172,7 +172,7 @@ const items = [
   { name: 'consent', files: ['backend-e2e/consent.spec.ts'], needsRecords: true },
   { name: 'audit-log', files: ['backend-e2e/audit-log.spec.ts'] },
   { name: 'other-companies', files: ['other-companies.spec.ts'], needsRecords: true, serial: true },
-  { name: 'speed', files: ['backend-e2e/speed.spec.ts', 'speed-stub.spec.ts'], serial: true },
+  { name: 'speed-product-owned', files: ['backend-e2e/speed.spec.ts', 'speed-stub.spec.ts'], serial: true },
   { name: 'rate-limit', files: ['backend-e2e/rate-limit.spec.ts'], serial: true },
   {
     name: 'openai-monthly-cap',
@@ -822,7 +822,7 @@ const execute = async (item) => {
     results.set(item.name, { status: 'NOT RUN', detail: reason, log: '', seconds: 0 });
     return;
   }
-  aiGate?.answerInstantly(item.name === 'speed' && aiBaseUrl === undefined);
+  aiGate?.answerInstantly(item.name === 'speed-product-owned' && aiBaseUrl === undefined);
   const storedFailuresBefore = ['grounding', 'injection'].includes(item.name) ? storedAnswerFailureCount() : 0;
   const outcome = await runItem(item);
   const storedFailuresAfter = ['grounding', 'injection'].includes(item.name) ? storedAnswerFailureCount() : 0;
@@ -841,7 +841,7 @@ const execute = async (item) => {
   const status = reasonAfter ? 'FAIL' : answerEngineVerdict.status;
   const detail = reasonAfter ? `${reasonAfter}; the item was running` : answerEngineVerdict.detail;
   const speedP90 =
-    item.name === 'speed'
+    item.name === 'speed-product-owned'
       ? existsSync(join(logDirectory, 'speed-result.txt'))
         ? readFileSync(join(logDirectory, 'speed-result.txt'), 'utf8').trim()
         : undefined

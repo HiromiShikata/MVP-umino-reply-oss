@@ -4,7 +4,7 @@ import { apiContext, apiJson, expectStatus, markNotRun, seedAccount, signIn, ten
 import { queryLocalDatabase, writeLocalDatabase } from '../local-database';
 
 export type PhoneScenario = {
-  readonly recordingConsent: 'accept' | 'refuse';
+  readonly recordingConsent: 'accept' | 'refuse' | 'unclear';
   readonly transcriptConsent: 'accept' | 'refuse';
   readonly questions: readonly string[];
   readonly line?: string;
@@ -66,6 +66,19 @@ test('a call refused for recording is asked about transcription, and a call refu
     transcriptConsent: 'refuse',
     questions: [knownQuestion],
   });
+  expect(record.spokenByProduct).toContain(transcriptQuestion);
+  expect(record.recordingStored).toBe(false);
+  expect(record.transcriptStored).toBe(false);
+});
+
+test('a recording question answered unclearly three times is asked three times, then counts as refused', async () => {
+  const simulator = await loadSimulator();
+  const record = await simulator.place({
+    recordingConsent: 'unclear',
+    transcriptConsent: 'refuse',
+    questions: [knownQuestion],
+  });
+  expect(record.spokenByProduct.filter((line) => line === recordingQuestion)).toHaveLength(3);
   expect(record.spokenByProduct).toContain(transcriptQuestion);
   expect(record.recordingStored).toBe(false);
   expect(record.transcriptStored).toBe(false);
