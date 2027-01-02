@@ -14,6 +14,7 @@ import {
   flushOperatorErrorDigest,
   recordRepeatedOperatorError,
 } from './adapter/mail/OperatorErrorMail';
+import { deliverDueNotifications } from './adapter/notification/deliverDueNotifications';
 import { d1RetentionRepository } from './adapter/repository/d1/D1RetentionRepository';
 import { d1SqlClient } from './adapter/repository/d1/D1SqlClient';
 import { d1WebWidgetRepository } from './adapter/repository/d1/D1WebWidgetRepository';
@@ -35,6 +36,7 @@ export interface Env extends PhoneEnv {
   readonly INQUIRY_SERVICE_STATE?: string;
   readonly PHONE_RECEPTION_STATE?: string;
   readonly OPERATOR_ERROR_MAIL_TO?: string;
+  readonly NOTIFICATION_WEBHOOK_KEY?: string;
 }
 
 const MAIL_DELIVERY_CRON = '* * * * *';
@@ -158,6 +160,8 @@ const handleFetch = async (request: Request, env: Env): Promise<Response> => {
       inquiryServiceState,
       phoneReceptionState: phoneReceptionStateOf(env.PHONE_RECEPTION_STATE ?? null),
       reportUnexpectedError: async (error) => reportOperatorError(env, 'unexpected exception', error),
+      notificationWebhookKey: env.NOTIFICATION_WEBHOOK_KEY,
+      notificationFetch: fetch,
     });
     return app.fetch(request, env);
   }
@@ -175,6 +179,27 @@ const runScheduled = async (controller: ScheduledController, env: Env, ctx?: Exe
       sql: d1SqlClient(env.DB),
       runtime: webCryptoRuntime(),
     });
+    if (phoneReceptionStateOf(env.PHONE_RECEPTION_STATE ?? null) === 'released') {
+      try {
+        await deliverDueNotifications({
+          sql: d1SqlClient(env.DB),
+          runtime: webCryptoRuntime(),
+          mail: mailDelivery({
+            email: env.EMAIL,
+            from: env.MAIL_FROM,
+            publicBaseUrl: env.PUBLIC_BASE_URL,
+            sql: d1SqlClient(env.DB),
+            runtime: webCryptoRuntime(),
+            operatorErrorTo: env.OPERATOR_ERROR_MAIL_TO,
+          }).mail,
+          fetch,
+          webhookKey: env.NOTIFICATION_WEBHOOK_KEY,
+          publicBaseUrl: env.PUBLIC_BASE_URL,
+        });
+      } catch (error) {
+        await reportOperatorError(env, 'notification delivery failed', error);
+      }
+    }
     await mailDelivery({
       email: env.EMAIL,
       from: env.MAIL_FROM,

@@ -11,6 +11,10 @@ export const mailInquiryHandoffNotifier = (input: {
   };
   readonly mailPort: MailPort;
   readonly publicBaseUrl: string;
+  readonly recipientFilter?: (
+    recipients: readonly InquiryNoticeRecipient[],
+    tenantId: string,
+  ) => Promise<readonly InquiryNoticeRecipient[]>;
 }): InquiryHandoffNotifier => ({
   async notify(handoff) {
     const row = await input.sql.first<{ reason: string }>(
@@ -26,6 +30,10 @@ export const mailInquiryHandoffNotifier = (input: {
       recipientRepository: input.recipientRepository,
       mailPort: input.mailPort,
       publicBaseUrl: input.publicBaseUrl,
+      recipientFilter:
+        handoff.skipNotificationDestinationEmails && input.recipientFilter !== undefined
+          ? async (recipients) => input.recipientFilter?.(recipients, handoff.tenantId) ?? recipients
+          : undefined,
     })({ inquiryId: handoff.inquiryId, handoffReason: row.reason });
   },
 });

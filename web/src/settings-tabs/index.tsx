@@ -4,6 +4,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { ScreenState } from '../shared/presentation/ScreenState';
 import { useCurrentSession } from '../shell/adapter/repository/useCurrentSession';
 import { SettingsTabs } from './adapter/presentation/SettingsTabs';
+import { usePhoneReceptionRelease } from './adapter/repository/usePhoneReceptionRelease';
 import type { SettingsResource } from './adapter/repository/useSettingsResource';
 
 export const SettingsFrame = ({
@@ -16,6 +17,7 @@ export const SettingsFrame = ({
   readonly children: (tenantId: string) => ReactNode;
 }) => {
   const session = useCurrentSession();
+  const release = usePhoneReceptionRelease();
   if (session.kind === 'signedOut') {
     return <Navigate to="/login" replace />;
   }
@@ -25,7 +27,7 @@ export const SettingsFrame = ({
   return (
     <div className="flex max-w-[1040px] flex-col gap-6">
       <PageHeader title={title} />
-      <SettingsTabs active={active} />
+      <SettingsTabs active={active} phoneReceptionReleased={release.kind === 'loaded' && release.value} />
       {children(session.user.tenantId ?? '')}
     </div>
   );

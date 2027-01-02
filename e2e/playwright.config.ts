@@ -15,7 +15,7 @@ const chromiumPath = process.env.E2E_CHROMIUM_PATH;
 
 export default defineConfig({
   testDir: '.',
-  testMatch: 'inquiry-service-release.spec.ts',
+  testMatch: ['inquiry-service-release.spec.ts', 'notification-destinations-release.spec.ts'],
   timeout: 180_000,
   expect: { timeout: 3_000 },
   reporter: 'list',

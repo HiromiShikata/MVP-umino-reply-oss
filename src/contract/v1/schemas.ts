@@ -159,3 +159,14 @@ export const inquiryListQuerySchema = z.object({
 });
 
 export const tenantPhoneNumberSchema = z.object({ phoneNumber: z.string().regex(/^\+[1-9][0-9]{7,14}$/) });
+export const notificationDestinationCreateSchema = z.object({
+  kind: z.enum(['email', 'slack', 'teams', 'google_chat']),
+  name: z.string().trim().min(1).max(80),
+  emailAddress: z.string().trim().email().max(254).optional(),
+  webhookUrl: z.string().trim().min(1).max(4000).optional(),
+});
+export const notificationDestinationStateSchema = z.object({ state: z.enum(['active', 'stopped']) });
+export const notificationDeliveryQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});

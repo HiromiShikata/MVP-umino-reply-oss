@@ -12,6 +12,7 @@ import type { Handler, HandlerDependencies, HandlerMap } from './handlerSupport'
 import { inquiryHandlers } from './inquiryHandlers';
 import { invitationHandlers } from './invitationHandlers';
 import { knowledgeDocumentHandlers } from './knowledgeDocumentHandlers';
+import { notificationDestinationHandlers } from './notificationDestinationHandlers';
 import { organizationHandlers } from './organizationHandlers';
 import { roleHandlers } from './roleHandlers';
 import { serviceReleaseHandlers } from './serviceReleaseHandlers';
@@ -35,6 +36,7 @@ const HANDLER_FACTORIES: readonly ((dependencies: HandlerDependencies) => Handle
   sessionHandlers,
   serviceReleaseHandlers,
   settingsHandlers,
+  notificationDestinationHandlers,
   tenantHandlers,
   userHandlers,
   (dependencies) =>

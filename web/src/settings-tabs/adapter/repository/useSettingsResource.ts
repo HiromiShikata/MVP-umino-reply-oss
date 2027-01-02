@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../../../shared/api/apiClient';
 import type { LoadState } from '../../../shared/api/loadState';
 
-export type SettingsResource = 'tenant' | 'bot' | 'web' | 'phone';
+export type SettingsResource = 'tenant' | 'bot' | 'web' | 'phone' | 'notifications';
 
 export type SettingsSaveState =
   | { readonly kind: 'idle' }

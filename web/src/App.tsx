@@ -17,6 +17,7 @@ import { OrganizationsImportPage } from './organizations-import';
 import { RoleNewPage } from './role-new';
 import { RolesPage } from './roles';
 import { BotSettingsPage } from './settings-bot';
+import { NotificationSettingsPage } from './settings-notifications';
 import { PhoneSettingsPage } from './settings-phone';
 import { TenantSettingsPage } from './settings-tenant';
 import { WebSettingsPage } from './settings-web';
@@ -49,6 +50,7 @@ const ReleasedRoutes = () => (
       <Route path="/settings/bot" element={<BotSettingsPage />} />
       <Route path="/settings/web" element={<WebSettingsPage />} />
       <Route path="/settings/phone" element={<PhoneSettingsPage />} />
+      <Route path="/settings/notifications" element={<NotificationSettingsPage />} />
       <Route path="/organizations" element={<OrganizationsPage />} />
       <Route path="/organizations/import" element={<OrganizationsImportPage />} />
       <Route path="/roles" element={<RolesPage />} />

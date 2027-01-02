@@ -8,6 +8,53 @@ export interface ServiceReleaseReadResponse {
   readonly phoneReceptionState: PhoneReceptionState;
 }
 
+export type NotificationDestinationKindDto = 'email' | 'slack' | 'teams' | 'google_chat';
+export interface NotificationDestinationDto {
+  readonly id: string;
+  readonly kind: NotificationDestinationKindDto;
+  readonly name: string;
+  readonly emailAddress: string | null;
+  readonly webhookUrlTail: string | null;
+  readonly state: 'active' | 'stopped';
+  readonly createdAt: string;
+}
+export interface NotificationDestinationListResponse {
+  readonly destinations: readonly NotificationDestinationDto[];
+  readonly webhookRegistrationAvailable: boolean;
+}
+export interface NotificationDestinationCreateRequest {
+  readonly kind: NotificationDestinationKindDto;
+  readonly name: string;
+  readonly emailAddress?: string;
+  readonly webhookUrl?: string;
+}
+export interface NotificationDestinationStateRequest {
+  readonly state: 'active' | 'stopped';
+}
+export interface NotificationDestinationResponse {
+  readonly destination: NotificationDestinationDto;
+}
+export interface NotificationDestinationTestResponse {
+  readonly delivered: boolean;
+  readonly failure: string | null;
+}
+export interface NotificationDeliveryDto {
+  readonly id: string;
+  readonly callId: string;
+  readonly destinationId: string;
+  readonly destinationName: string;
+  readonly destinationKind: NotificationDestinationKindDto;
+  readonly state: 'pending' | 'delivered' | 'failed';
+  readonly attemptCount: number;
+  readonly failure: string | null;
+  readonly callStartedAt: string;
+  readonly updatedAt: string;
+}
+export interface NotificationDeliveryListResponse {
+  readonly deliveries: readonly NotificationDeliveryDto[];
+  readonly total: number;
+}
+
 export interface ApiSessionUser {
   readonly id: string;
   readonly email: string;
