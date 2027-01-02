@@ -77,27 +77,26 @@ export const KnowledgeDocumentForm = ({
         {phoneReceptionReleased ? (
           <fieldset className="flex flex-col gap-3">
             <legend className={FIELD_LABEL_CLASS}>答える相手</legend>
-            {(['everyone', 'caller_companies', 'industries'] as const).map((kind) => (
-              <label key={kind} className="flex items-center gap-2 text-sm font-normal">
-                <input
-                  type="radio"
-                  name="answerAudience"
-                  checked={draft.answerAudience.kind === kind}
-                  onChange={() =>
-                    onDraftChange({
-                      ...draft,
-                      answerAudience:
-                        kind === 'everyone'
-                          ? { kind }
-                          : kind === 'caller_companies'
-                            ? { kind, callerCompanyIds: [] }
-                            : { kind, industryIds: [], answersToClaimedIndustry: false },
-                    })
-                  }
-                />
-                {kind === 'everyone' ? '全員' : kind === 'caller_companies' ? '会社を選ぶ' : '業種を選ぶ'}
-              </label>
-            ))}
+            <label className="flex items-center gap-2 text-sm font-normal">
+              <input
+                type="radio"
+                name="answerAudience"
+                checked={draft.answerAudience.kind === 'everyone'}
+                onChange={() => onDraftChange({ ...draft, answerAudience: { kind: 'everyone' } })}
+              />
+              全員
+            </label>
+            <label className="flex items-center gap-2 text-sm font-normal">
+              <input
+                type="radio"
+                name="answerAudience"
+                checked={draft.answerAudience.kind === 'caller_companies'}
+                onChange={() =>
+                  onDraftChange({ ...draft, answerAudience: { kind: 'caller_companies', callerCompanyIds: [] } })
+                }
+              />
+              会社を選ぶ
+            </label>
             {draft.answerAudience.kind === 'caller_companies'
               ? companies.map((company) => (
                   <label key={company.id} className="ml-6 flex items-center gap-2 text-sm font-normal">
@@ -120,6 +119,20 @@ export const KnowledgeDocumentForm = ({
                   </label>
                 ))
               : null}
+            <label className="flex items-center gap-2 text-sm font-normal">
+              <input
+                type="radio"
+                name="answerAudience"
+                checked={draft.answerAudience.kind === 'industries'}
+                onChange={() =>
+                  onDraftChange({
+                    ...draft,
+                    answerAudience: { kind: 'industries', industryIds: [], answersToClaimedIndustry: false },
+                  })
+                }
+              />
+              業種を選ぶ
+            </label>
             {draft.answerAudience.kind === 'industries' ? (
               <>
                 {industries.map((industry) => (
