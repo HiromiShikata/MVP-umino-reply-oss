@@ -1,0 +1,182 @@
+name: acceptance
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'web/**'
+      - 'migrations/**'
+      - 'scripts/**'
+      - 'acceptance/**'
+      - 'e2e/**'
+      - 'trial/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'wrangler.jsonc'
+      - 'vite.config.ts'
+      - 'tsconfig*.json'
+      - '.github/workflows/acceptance.yml'
+  workflow_dispatch:
+    inputs:
+      ai_base_url:
+        description: 'Local AI address (http://127.0.0.1:<port> or http://localhost:<port>), required for the AI items'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: acceptance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    container: mcr.microsoft.com/playwright:v1.66.1-noble
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: screens-webkit-1
+            only: screens
+            project: webkit-mobile
+            shard: 1/2
+          - name: screens-webkit-2
+            only: screens
+            project: webkit-mobile
+            shard: 2/2
+          - name: screens-chromium
+            only: screens
+            project: chromium
+          - name: ui-navigation
+            only: navigation,empty-state
+            project: chromium
+          - name: ui-controls-press
+            only: dead-controls,press
+            project: chromium
+          - name: ui-screens-21-24
+            only: screens-21-24
+            project: chromium
+          - name: records-and-access
+            only: isolation,permissions,viewable,consent,audit-log
+          - name: phone-and-rate-limit
+            only: phone-own-processing,rate-limit
+          - name: forbidden-word-check
+            only: other-companies
+          - name: web-own-processing
+            only: web-own-processing
+          - name: released-limitations
+            only: openai-monthly-cap,error-mail,restore-30-days,speed-ai-answer,phone-reply-delay,web-first-character
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Run acceptance item
+        id: acceptance
+        env:
+          FORBIDDEN_WORDS: ${{ secrets.FORBIDDEN_WORDS }}
+        run: |
+          set +e
+          args=(--only "${{ matrix.only }}")
+          if [ -n "${FORBIDDEN_WORDS:-}" ]; then
+            umask 077
+            printf '%s\n' "$FORBIDDEN_WORDS" > "$RUNNER_TEMP/forbidden-words.txt"
+            args+=(--forbidden-words "$RUNNER_TEMP/forbidden-words.txt")
+          fi
+          npm run acceptance -- "${args[@]}" > "$RUNNER_TEMP/acceptance-run.log" 2>&1
+          status=$?
+          grep -E '^(RUN DIRECTORY|ITEM |SLOWEST:|RESULT:|forbidden-word hit: )' "$RUNNER_TEMP/acceptance-run.log" || true
+          if [ -n "${FORBIDDEN_WORDS:-}" ] && [ -s "$RUNNER_TEMP/forbidden-words.txt" ]; then
+            grep -oE 'log=[^ ]+' "$RUNNER_TEMP/acceptance-run.log" | sed 's/^log=//' | sort -u | while read -r log; do
+              [ -f "$log" ] || continue
+              echo "--- diagnostic tail of $(basename "$log"), lines without any forbidden word"
+              tail -n 300 "$log" | grep -v -i -F -f "$RUNNER_TEMP/forbidden-words.txt" | cut -c1-400 | tail -n 80 || true
+            done
+          fi
+          exit "$status"
+      - name: Fail when a pre-publication item is not judged
+        if: matrix.name != 'released-limitations'
+        run: node acceptance/not-run-gate.mjs "$RUNNER_TEMP/acceptance-run.log"
+      - name: Add acceptance summary
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/acceptance-run.log" ]; then
+            grep -E '^(ITEM |RESULT:|forbidden-word hit: )' "$RUNNER_TEMP/acceptance-run.log" >> "$GITHUB_STEP_SUMMARY" || true
+          else
+            printf '%s\n' 'RESULT: acceptance runner did not start' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  ai-answer-record:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - name: Judge the committed AI answer record
+        run: node acceptance/ai-answer-record.mjs
+
+  ai-checks:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    container: mcr.microsoft.com/playwright:v1.66.1-noble
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Require an AI address
+        env:
+          AI_BASE_URL: ${{ inputs.ai_base_url }}
+        run: |
+          if [ -z "$AI_BASE_URL" ]; then
+            echo "::error::the AI items need an AI address; start this workflow manually with ai_base_url set"
+            exit 1
+          fi
+      - name: Run the AI items
+        env:
+          AI_BASE_URL: ${{ inputs.ai_base_url }}
+        run: |
+          set +e
+          npm run acceptance -- --only grounding,injection --ai-base-url "$AI_BASE_URL" > "$RUNNER_TEMP/acceptance-run.log" 2>&1
+          status=$?
+          grep -E '^(RUN DIRECTORY|ITEM |SLOWEST:|RESULT:)' "$RUNNER_TEMP/acceptance-run.log" || true
+          exit "$status"
+      - name: Fail when an AI item is not judged
+        if: always()
+        run: |
+          if [ ! -f "$RUNNER_TEMP/acceptance-run.log" ] || grep -E '^ITEM .*: NOT RUN' "$RUNNER_TEMP/acceptance-run.log"; then
+            echo "::error::an AI item is NOT RUN in this run; NOT RUN is not a pass"
+            exit 1
+          fi
+      - name: Add acceptance summary
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/acceptance-run.log" ]; then
+            grep -E '^(ITEM |RESULT:)' "$RUNNER_TEMP/acceptance-run.log" >> "$GITHUB_STEP_SUMMARY" || true
+          else
+            printf '%s\n' 'RESULT: acceptance runner did not start' >> "$GITHUB_STEP_SUMMARY"
+          fi

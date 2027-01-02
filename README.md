@@ -4,6 +4,8 @@ Stellar Dune Reply answers inquiries on the web and by phone, using only the ans
 The repository holds the product foundation: sign-in, roles and permission enforcement, tenant isolation,
 an append-only audit log, the typed API v1 contract for the screens, and the application shell.
 
+Acceptance checks are documented in [acceptance/README.md](acceptance/README.md).
+
 The code is MIT licensed (see `LICENSE`). Anyone can run it locally or deploy it to their own Cloudflare account, as
 described below.
 
