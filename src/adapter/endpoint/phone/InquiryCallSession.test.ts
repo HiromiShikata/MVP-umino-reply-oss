@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { parseYesNo } from '../../../domain/policy/PhoneConsentQuestion';
 import {
   askForQuestion,
   greeting,
@@ -6,7 +7,6 @@ import {
   handoffSentence,
   InquiryCallSession,
   type InquiryCallStore,
-  parseYesNo,
   type RealtimeConnection,
 } from './InquiryCallSession';
 import { createTwilioMediaStreamSimulator } from './TwilioMediaStreamSimulator.test-support';
