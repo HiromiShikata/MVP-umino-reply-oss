@@ -3,7 +3,7 @@ import { webCryptoPasswordHasher } from '../../crypto/WebCryptoPasswordHasher';
 import { webCryptoRuntime } from '../../crypto/WebCryptoRuntime';
 import { nodeSqliteClient } from '../../repository/sqlite/NodeSqliteClient';
 import { createD1InquiryCallStore } from '../phone/D1InquiryCallStore';
-import { InquiryCallSession, type InquiryCallStore, type RealtimeConnection } from '../phone/InquiryCallSession';
+import { InquiryCallSession, type RealtimeConnection } from '../phone/InquiryCallSession';
 import { createTwilioMediaStreamSimulator } from '../phone/TwilioMediaStreamSimulator.test-support';
 import { createApp } from './createApp';
 import { createFixtureDatabase, SIGN_IN_EMAIL, signIn, TENANT_SAMPLE_KOBO } from './testing/AppFixture';
@@ -105,6 +105,7 @@ describe('join-d monthly AI cost composition', () => {
       clock: () => '2026-12-31T15:30:00.000Z',
       isReceptionOpen: () => true,
       outOfHoursGuidance: '',
+      companyName: 'テスト株式会社',
       publishedKnowledgeIds: ['join-d-k'],
     });
     const twilio = createTwilioMediaStreamSimulator();

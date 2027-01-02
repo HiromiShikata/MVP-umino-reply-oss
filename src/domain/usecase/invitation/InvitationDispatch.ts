@@ -13,9 +13,10 @@ export const invitationDispatch =
     mail: MailPort;
     runtime: RuntimePort;
     publicBaseUrl: string;
+    productName?: string;
   }) =>
   async (): Promise<void> => {
-    const send = invitationSend({ mail: deps.mail, publicBaseUrl: deps.publicBaseUrl });
+    const send = invitationSend({ mail: deps.mail, publicBaseUrl: deps.publicBaseUrl, productName: deps.productName });
     let firstError: unknown;
     const recordFailure = (error: unknown): void => {
       firstError ??= error;

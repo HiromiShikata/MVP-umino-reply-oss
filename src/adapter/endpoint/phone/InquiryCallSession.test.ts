@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   askForQuestion,
-  greeting,
+  greetingFor,
   type HandoffReason,
   handoffSentence,
   InquiryCallSession,
@@ -87,6 +87,8 @@ const settle = async () => {
   await new Promise((resolve) => setTimeout(resolve, 0));
 };
 
+const TEST_COMPANY_NAME = 'テスト株式会社';
+
 const createSession = (overrides: { open?: boolean; spendLimitReached?: boolean; documents?: string[] } = {}) => {
   const realtime = new RealtimeFake();
   const store = new StoreFake();
@@ -99,6 +101,7 @@ const createSession = (overrides: { open?: boolean; spendLimitReached?: boolean;
     outOfHoursGuidance,
     publishedKnowledgeIds: overrides.documents ?? ['kd-published'],
     reportAnswerFailure,
+    companyName: TEST_COMPANY_NAME,
   });
   const twilio = createTwilioMediaStreamSimulator();
   store.aiSpendLimitReached = overrides.spendLimitReached ?? false;
@@ -136,7 +139,26 @@ describe('InquiryCallSession', () => {
   it('greets, then asks for recording consent when the line is open', async () => {
     const { session, realtime, twilio } = createSession();
     await startCall(session, realtime, twilio);
-    expect(realtime.instructionsSent()).toEqual([`${greeting}${recordingQuestion}`]);
+    expect(realtime.instructionsSent()).toEqual([`${greetingFor(TEST_COMPANY_NAME)}${recordingQuestion}`]);
+  });
+
+  it('greets with the company name the session is configured with', async () => {
+    const realtime = new RealtimeFake();
+    const session = new InquiryCallSession({
+      realtime,
+      store: new StoreFake(),
+      clock: () => clockIso,
+      isReceptionOpen: () => true,
+      outOfHoursGuidance,
+      publishedKnowledgeIds: ['kd-published'],
+      reportAnswerFailure: vi.fn(async () => undefined),
+      companyName: '別の会社株式会社',
+    });
+    const twilio = createTwilioMediaStreamSimulator();
+    await startCall(session, realtime, twilio);
+    expect(realtime.instructionsSent()).toEqual([
+      `お電話ありがとうございます。別の会社株式会社です。${recordingQuestion}`,
+    ]);
   });
 
   it('answers outside reception hours with the guidance and a handoff, and stores the handoff reason', async () => {
@@ -381,7 +403,7 @@ describe('InquiryCallSession', () => {
     expect(greetingEvent).toEqual({
       type: 'response.create',
       response: {
-        instructions: `次の文を一字も変えずに、そのまま読み上げてください。ほかには何も言わないでください。\n${greeting}${recordingQuestion}`,
+        instructions: `次の文を一字も変えずに、そのまま読み上げてください。ほかには何も言わないでください。\n${greetingFor(TEST_COMPANY_NAME)}${recordingQuestion}`,
         tool_choice: 'none',
       },
     });

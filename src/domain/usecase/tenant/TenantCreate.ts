@@ -19,6 +19,7 @@ export const tenantCreate =
     userRepository: UserRepository;
     mail: MailPort | null;
     publicBaseUrl: string;
+    productName?: string;
     auditLogRepository: AuditLogRepository;
     runtime: RuntimePort;
   }) =>
@@ -35,6 +36,7 @@ export const tenantCreate =
       mail: deps.mail,
       runtime: deps.runtime,
       publicBaseUrl: deps.publicBaseUrl,
+      productName: deps.productName,
     })({ tenantId: tenant.id, email: ownerEmail, roleId: role.id, createdAt: tenant.createdAt });
     if (!invitation.ok)
       return failure({

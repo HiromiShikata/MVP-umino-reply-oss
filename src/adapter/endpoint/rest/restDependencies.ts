@@ -51,6 +51,7 @@ export interface RestHandlerDependencies {
   readonly googleClientId?: string;
   readonly secureCookies: boolean;
   readonly publicBaseUrl: string;
+  readonly productName?: string;
   readonly invitationCreatedAt?: string;
   readonly parseJson: ParseJson;
   readonly requireSession: (c: Context<AppBindings>) => ResolvedSession | null;
@@ -80,6 +81,7 @@ export const buildRestDependencies = (base: HandlerDependencies): RestHandlerDep
     googleClientId: base.googleClientId,
     secureCookies: base.secureCookies,
     publicBaseUrl: base.publicBaseUrl,
+    productName: base.productName,
     invitationCreatedAt: base.invitationCreatedAt,
     parseJson,
     requireSession,

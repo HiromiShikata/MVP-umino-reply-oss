@@ -11,3 +11,4 @@ playwright-report/
 # Local secrets and overrides for wrangler dev (never committed)
 .dev.vars
 .wrangler-state/
+wrangler.production.jsonc

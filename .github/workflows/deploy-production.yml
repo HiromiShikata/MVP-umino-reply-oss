@@ -1,0 +1,139 @@
+name: deploy-production
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Render the production configuration for this run
+        env:
+          WORKER_NAME: ${{ vars.WORKER_NAME }}
+          D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+          D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+          R2_BUCKET_NAME: ${{ vars.R2_BUCKET_NAME }}
+          PUBLIC_BASE_URL: ${{ vars.PUBLIC_BASE_URL }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          INQUIRY_SERVICE_STATE: ${{ vars.INQUIRY_SERVICE_STATE }}
+          PRODUCT_NAME: ${{ vars.PRODUCT_NAME }}
+          COMPANY_NAME: ${{ vars.COMPANY_NAME }}
+          COMPANY_LOGO_SVG: ${{ vars.COMPANY_LOGO_SVG }}
+          COMPANY_SYMBOL_SVG: ${{ vars.COMPANY_SYMBOL_SVG }}
+          COMPANY_SYMBOL_REVERSE_SVG: ${{ vars.COMPANY_SYMBOL_REVERSE_SVG }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OPERATOR_ERROR_MAIL_TO: ${{ secrets.OPERATOR_ERROR_MAIL_TO }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+        run: npx tsx scripts/render-deploy-config.ts
+      - name: Check the rendered production configuration
+        env:
+          OPERATOR_ERROR_MAIL_TO: ${{ secrets.OPERATOR_ERROR_MAIL_TO }}
+        run: npx tsx scripts/check-deploy-config.ts wrangler.production.jsonc
+      - name: Build the web app with the product name and the company branding
+        env:
+          PRODUCT_NAME: ${{ vars.PRODUCT_NAME }}
+          COMPANY_NAME: ${{ vars.COMPANY_NAME }}
+          COMPANY_LOGO_SVG: ${{ vars.COMPANY_LOGO_SVG }}
+          COMPANY_SYMBOL_SVG: ${{ vars.COMPANY_SYMBOL_SVG }}
+          COMPANY_SYMBOL_REVERSE_SVG: ${{ vars.COMPANY_SYMBOL_REVERSE_SVG }}
+        run: npx vite build
+      - name: Dry run the production Worker upload without uploading
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy --env production --config wrangler.production.jsonc --dry-run --outdir "$RUNNER_TEMP/worker-dry-run"
+      - name: Keep the web build for the apply job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: production-web-build
+          path: dist
+          retention-days: 1
+
+  apply:
+    needs: prepare
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Render the production configuration for this run
+        env:
+          WORKER_NAME: ${{ vars.WORKER_NAME }}
+          D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+          D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+          R2_BUCKET_NAME: ${{ vars.R2_BUCKET_NAME }}
+          PUBLIC_BASE_URL: ${{ vars.PUBLIC_BASE_URL }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          INQUIRY_SERVICE_STATE: ${{ vars.INQUIRY_SERVICE_STATE }}
+          PRODUCT_NAME: ${{ vars.PRODUCT_NAME }}
+          COMPANY_NAME: ${{ vars.COMPANY_NAME }}
+          COMPANY_LOGO_SVG: ${{ vars.COMPANY_LOGO_SVG }}
+          COMPANY_SYMBOL_SVG: ${{ vars.COMPANY_SYMBOL_SVG }}
+          COMPANY_SYMBOL_REVERSE_SVG: ${{ vars.COMPANY_SYMBOL_REVERSE_SVG }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OPERATOR_ERROR_MAIL_TO: ${{ secrets.OPERATOR_ERROR_MAIL_TO }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+        run: npx tsx scripts/render-deploy-config.ts
+      - name: Check the rendered production configuration
+        env:
+          OPERATOR_ERROR_MAIL_TO: ${{ secrets.OPERATOR_ERROR_MAIL_TO }}
+        run: npx tsx scripts/check-deploy-config.ts wrangler.production.jsonc
+      - name: Get the web build from the prepare job
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: production-web-build
+          path: dist
+      - name: Apply production D1 migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+        run: npx wrangler d1 migrations apply "$D1_DATABASE_NAME" --env production --config wrangler.production.jsonc --remote
+      - name: Deploy the production Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy --env production --config wrangler.production.jsonc
+      - name: Set the production Worker secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OPERATOR_ERROR_MAIL_TO: ${{ secrets.OPERATOR_ERROR_MAIL_TO }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+        run: |
+          for name in OPERATOR_ERROR_MAIL_TO OPENAI_API_KEY TWILIO_AUTH_TOKEN; do
+            printf '%s' "${!name}" | npx wrangler secret put "$name" --env production --config wrangler.production.jsonc
+          done

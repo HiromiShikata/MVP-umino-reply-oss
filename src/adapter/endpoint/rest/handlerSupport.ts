@@ -19,6 +19,7 @@ export interface HandlerDependencies {
   readonly passwordHasher: PasswordHasherPort;
   readonly secureCookies: boolean;
   readonly publicBaseUrl: string;
+  readonly productName?: string;
   readonly answerEngine?: AnswerEnginePort;
   readonly inquiryHandoffNotifier?: InquiryHandoffNotifier;
   readonly visitorRequestsPerMinute?: number;

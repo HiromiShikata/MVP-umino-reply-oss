@@ -1,0 +1,57 @@
+{
+  "tenant": {
+    "slug": "sample-kobo",
+    "name": "株式会社星砂ラボ"
+  },
+  "botProfile": {
+    "companyName": "株式会社星砂ラボ",
+    "firstGreeting": "ご用件をお聞かせください。",
+    "accentColor": "#2F5E9E"
+  },
+  "webWidget": {
+    "siteCode": "sample-kobo-web",
+    "allowedOrigin": "https://sample-kobo.example.com"
+  },
+  "phoneLine": {
+    "businessHours": {
+      "start": "10:00",
+      "end": "18:00"
+    },
+    "outOfHoursGuidance": "",
+    "greetingText": "お電話ありがとうございます。株式会社星砂ラボです。",
+    "recordingConsentText": "通話内容を録音してもよろしいでしょうか。",
+    "transcriptConsentText": "通話内容を文字にして対応に利用してもよろしいでしょうか。"
+  },
+  "knowledgeDocuments": [
+    {
+      "title": "会社名と本店の所在地",
+      "body": "会社名は株式会社星砂ラボ（英文 Stellar Dune Lab Ltd.）。本店は Sakuragaoka Office（7-4-2 Crescent, North-ku, Moonview City, Japan 000-0000）。本店の電話番号は +81-50-0000-0000。",
+      "sourceUrl": "https://sample-kobo.example.com/about.html"
+    },
+    {
+      "title": "営業時間と相談の受付",
+      "body": "お仕事のご依頼や技術的なご相談は、メールと電話で受け付けている。受付時間は日本時間の 10:00〜18:00 です（会社概要の Office Hours は 01:00-09:00 UTC）。",
+      "sourceUrl": "https://sample-kobo.example.com/about.html"
+    },
+    {
+      "title": "代表者、法人設立",
+      "body": "代表取締役はミナト・カイ（Kai Minato）。2021年4月に個人事業主として創業し、2021年4月12日に法人設立。第4期は2026年5月1日から2027年4月30日まで。",
+      "sourceUrl": "https://sample-kobo.example.com/about.html"
+    },
+    {
+      "title": "事業内容",
+      "body": "業務ソフトウェアの企画・設計・保守、データ活用、対話型 AI の試作を支援します。",
+      "sourceUrl": "https://sample-kobo.example.com/"
+    },
+    {
+      "title": "生成 AI を組み込んだシステムの開発",
+      "body": "生成 AI を業務で毎日使えるシステムにする受託開発。ミナトが直接担当する。データの管理や計算は決まった処理で作り、結果の揺れを許容できる処理だけを AI に任せる。AI エージェントの作業の成功率を61〜69%から87%に上げた実績がある。",
+      "sourceUrl": "https://sample-kobo.example.com/lp-preview/generative-ai/"
+    },
+    {
+      "title": "個人情報の取扱い（お問い合わせの場合）",
+      "body": "問い合わせの場合に取得する情報は、氏名、所属、電子メールアドレス、連絡先、お問い合わせ内容。利用目的は回答と日程調整に限る。記録は対応完了から90日間保管し、その後は速やかに消去する。",
+      "sourceUrl": "https://sample-kobo.example.com/privacypolicy.html"
+    }
+  ]
+}

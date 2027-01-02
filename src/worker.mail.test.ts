@@ -60,12 +60,10 @@ describe('worker', () => {
 
   it('resolves the production environment configuration through Wrangler', () => {
     const config = unstable_readConfig({ config: 'wrangler.jsonc', env: 'production' });
-    const database = config.d1_databases?.find(({ binding }) => binding === 'DB');
 
-    expect(config.vars?.PUBLIC_BASE_URL).toBe('https://reply.sample-kobo.example.com');
-    expect(config.vars?.MAIL_FROM).toBe('noreply@reply.example.com');
+    expect(config.vars?.PUBLIC_BASE_URL).toBeUndefined();
+    expect(config.vars?.MAIL_FROM).toBeUndefined();
     expect(config.send_email).toContainEqual({ name: 'EMAIL' });
-    expect(database).toBeDefined();
     expect(config.triggers?.crons).toContain('* * * * *');
   });
 

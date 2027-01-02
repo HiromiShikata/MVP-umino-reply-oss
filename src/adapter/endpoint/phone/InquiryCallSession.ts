@@ -23,7 +23,7 @@ export type HandoffReason = 'outside_reception_hours' | 'ungrounded_answer' | 'm
 
 export const recordingQuestion = '通話内容を録音してもよろしいでしょうか。';
 export const transcriptQuestion = '通話内容を文字にして対応に利用してもよろしいでしょうか。';
-export const greeting = 'お電話ありがとうございます。株式会社星砂ラボです。';
+export const greetingFor = (companyName: string) => `お電話ありがとうございます。${companyName}です。`;
 export const askForQuestion = 'ご用件をお聞かせください。';
 export const handoffSentence = '担当者からご連絡します。お電話番号をお聞かせください。';
 export const withdrawalSentence = '録音と文字起こしを取り消しました。';
@@ -56,6 +56,7 @@ export interface InquirySessionDeps {
   readonly outOfHoursGuidance: string;
   readonly publishedKnowledgeIds: readonly string[];
   readonly reportAnswerFailure: (error: unknown) => Promise<void>;
+  readonly companyName: string;
   readonly texts?: {
     readonly greeting: string;
     readonly recordingQuestion: string;
@@ -85,7 +86,7 @@ export class InquiryCallSession {
   private ended = false;
 
   private get texts() {
-    return this.deps.texts ?? { greeting, recordingQuestion, transcriptQuestion };
+    return this.deps.texts ?? { greeting: greetingFor(this.deps.companyName), recordingQuestion, transcriptQuestion };
   }
 
   constructor(deps: InquirySessionDeps) {

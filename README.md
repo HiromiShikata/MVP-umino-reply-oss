@@ -20,12 +20,13 @@ described below.
 - React, Vite and Tailwind CSS for the web app, served by the same Worker. The shared components in
   `web/src/components/ui` are shadcn/ui components (added with its CLI, see `components.json`) mapped to
   the color tokens of `web/src/app.css`. Files are named in PascalCase.
-- The top-level configuration in `wrangler.jsonc` has no `PUBLIC_BASE_URL`; only `env.production` sets it. `npm run dev:local`
+- The top-level configuration in `wrangler.jsonc` has no `PUBLIC_BASE_URL`; the production values come from the deployment
+  environment (see Deploy below). `npm run dev:local`
   passes the local URL with `--var`. A `wrangler dev` command started by hand needs the same setting in `.dev.vars` (see below).
   When the inquiry service is `released`, a `/api/` request on a host other than `localhost` fails unless the Worker has
-  the `EMAIL` binding, which only `env.production` declares.
+  the `EMAIL` binding, which the rendered production configuration declares.
 - `INQUIRY_SERVICE_STATE` controls the inquiry feature release. It is `released` for local development (set by
-  `npm run dev:local`) and `unreleased` in the Wrangler defaults and the production environment.
+  `npm run dev:local`) and `unreleased` in the Wrangler defaults. The production value comes from the deployment environment.
 
 ## Start locally
 
@@ -97,61 +98,103 @@ shipped does not run them until you change that setting.
 
 ## Deploy to your own Cloudflare account
 
-The production environment is `env.production` in `wrangler.jsonc`. Its committed `PUBLIC_BASE_URL` and `MAIL_FROM` values
-belong to the sample service, so replace them before deploying. The `DB` binding in `env.production` has no `database_id`.
-Nothing in this section runs automatically: the repository has only the CI workflow in `.github/workflows/ci.yml`, not a deploy workflow.
+The repository ships a sample service. The product name, the public origin, the sender, the Worker and database names,
+the database ID, the bucket and the inquiry service state come from the deployment environment, never from the code.
+The product name is required for a production deployment. The sample name `Stellar Dune Reply` is shown only by a local start, when no product name is set.
 
-1. Create the D1 database and the R2 bucket that the production environment binds:
+`.github/workflows/deploy-production.yml` deploys the production environment. It runs only when someone starts it by
+hand (`workflow_dispatch`) on `main`, and it uses the GitHub environment `production`. It has two jobs, each limited to 7
+minutes:
 
-   ```sh
-   npx wrangler d1 create sample-kobo-reply
-   npx wrangler r2 bucket create sample-kobo-reply-recordings
-   ```
+1. `prepare` changes nothing remote. It writes `wrangler.production.jsonc` from the values below (the file is created for
+   that run only and is never committed; if a value is missing or `PUBLIC_BASE_URL` is not a URL, the run stops and names
+   the missing or invalid variable or secret), checks it with `scripts/check-deploy-config.ts`, builds the web app, and
+   dry runs the Worker upload. It passes the web build to the next job.
+2. `apply` starts only after `prepare` succeeds. It writes and checks the configuration again, then applies the D1
+   migrations, deploys the Worker on the host name of `PUBLIC_BASE_URL` as a Custom Domain, and sets the Worker secrets.
+   Only these three steps change anything. If the job is interrupted after the migrations, rerun the workflow: the
+   migrations already applied are skipped, and the Worker upload and the secrets are set again to the same values.
 
-2. Add the `database_id` printed by the first command to the `DB` binding of `env.production`. The
-   `scripts/check-deploy-config.ts` check refuses to pass while the database ID is missing or remains the all-zero
-   placeholder.
-3. In `env.production`, replace the committed `PUBLIC_BASE_URL` with the HTTPS origin of your own Worker, and replace
-   `MAIL_FROM` with an address on a domain you onboard to Cloudflare Email Service. If you enable the inquiry features,
-   set `INQUIRY_SERVICE_STATE` to `released`.
-4. Store the secrets with `wrangler secret put --env production`:
-   - `OPERATOR_ERROR_MAIL_TO`, the address that receives operator error mail. The deploy check requires it, and the Worker sends operator error mail to it.
-   - `OPENAI_API_KEY`, when the web and phone answer features are used.
-   - `TWILIO_AUTH_TOKEN`, when the phone route is used.
+The host name of `PUBLIC_BASE_URL` is a Custom Domain of the Worker. Cloudflare creates the DNS record and the certificate
+for that host name when the Worker is deployed with it. The host name must be in a zone that the account owns, must have no
+existing CNAME record, and must not be a wildcard. The workers.dev URL of the Worker is turned off, so the service is reached
+only through that host name.
 
-   `GOOGLE_CLIENT_ID` (Google sign-in) is optional and is read as a variable; add it to `env.production` if you use it.
-5. Export `OPERATOR_ERROR_MAIL_TO` in the shell, because the check reads it from the environment and not from
-   `wrangler.jsonc`. Then apply the migrations to the remote database, build the web app, and deploy the production environment:
+Before the first run, create the D1 database and the R2 bucket, then put their names and the database ID in the
+`production` environment. The workflow does not create them:
 
-   ```sh
-   export OPERATOR_ERROR_MAIL_TO=<address>
-   npx tsx scripts/check-deploy-config.ts
-   npx wrangler d1 migrations apply sample-kobo-reply --env production --remote
-   npx vite build
-   npx wrangler deploy --env production
-   ```
+```sh
+npx wrangler d1 create <D1_DATABASE_NAME>
+npx wrangler r2 bucket create <R2_BUCKET_NAME>
+```
 
-Before running step 5 against your account, check the Worker's bundle without uploading it (`--dry-run` compiles the
-project and runs the checks without uploading the Worker, according to `wrangler deploy --help`):
+### Variables of the `production` environment
+
+| Name                         | Meaning                                                                                                                                                                                                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WORKER_NAME`                | Name of the Worker                                                                                                                                                                                            |
+| `PRODUCT_NAME`               | Required. Name shown on screens, in the page title, in mail and in the widget. A local start shows the sample name when absent                                                                                |
+| `PUBLIC_BASE_URL`            | HTTPS origin of the Worker, for example `https://reply.example.com`. Its host name becomes the Custom Domain of the Worker, and the workers.dev URL is turned off                                             |
+| `MAIL_FROM`                  | Sender address on a domain onboarded to Cloudflare Email Service                                                                                                                                              |
+| `INQUIRY_SERVICE_STATE`      | `released` to enable the inquiry features, `unreleased` otherwise                                                                                                                                             |
+| `D1_DATABASE_NAME`           | Name of the D1 database                                                                                                                                                                                       |
+| `D1_DATABASE_ID`             | ID of the D1 database printed by `wrangler d1 create`                                                                                                                                                         |
+| `R2_BUCKET_NAME`             | Name of the R2 bucket that keeps call recordings                                                                                                                                                              |
+| `GOOGLE_CLIENT_ID`           | Required. Google client ID for Google sign-in                                                                                                                                                                 |
+| `COMPANY_NAME`               | Required. Company name shown on the login and invitation screens, and as their logo text. A local start shows the sample company name                                                                         |
+| `COMPANY_LOGO_SVG`           | Required. Text of the company logo as an SVG file (at most 48 KB). It is shown only as an `<img>` source, never inlined. A local start shows the sample logo                                                  |
+| `COMPANY_SYMBOL_SVG`         | Required. Text of the company symbol as an SVG file (at most 48 KB) for a white background, such as the header. It is shown only as an `<img>` source. A local start shows the sample symbol                  |
+| `COMPANY_SYMBOL_REVERSE_SVG` | Required. Text of the company symbol as an SVG file (at most 48 KB) for a coloured background, such as the question-form header. It is shown only as an `<img>` source. A local start shows the sample symbol |
+
+### Secrets of the `production` environment
+
+| Name                     | Meaning                                                                                                                                                                                                                       |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`   | Cloudflare API token allowed to migrate D1, deploy the Worker with its Custom Domain and set its secrets. The Custom Domain needs one of the Workers permissions `Workers Scripts Write`, `Workers Editor` or `Workers Admin` |
+| `CLOUDFLARE_ACCOUNT_ID`  | Cloudflare account ID                                                                                                                                                                                                         |
+| `OPERATOR_ERROR_MAIL_TO` | Address that receives operator error mail                                                                                                                                                                                     |
+| `OPENAI_API_KEY`         | API key for the answer features                                                                                                                                                                                               |
+| `TWILIO_AUTH_TOKEN`      | Auth token for the phone route                                                                                                                                                                                                |
+
+### Registering the tenant data
+
+The workflow does not register a company. After the first deployment, register its company, answers and web widget
+settings with `scripts/seed-production.ts`, which reads them from a JSON file that stays outside the repository:
+
+```sh
+PRODUCT_NAME=<name> npx tsx scripts/seed-production.ts --target production \
+  --tenant-data <path to the JSON file> --superadmin-email <address> --owner-email <address>
+```
+
+`--target production` without `--tenant-data` does nothing and exits with an error. The repository ships
+`scripts/data/sample-tenant-data.json` as the example of the format, with a sample company; `--target local` uses it by
+default. The fields are:
+
+- `tenant.slug` (lowercase letters, digits and hyphens; it forms the IDs of the tenant, roles, widget and phone line)
+  and `tenant.name`
+- `botProfile.companyName`, `botProfile.firstGreeting`, `botProfile.accentColor` (`#RRGGBB`)
+- `webWidget.siteCode` and `webWidget.allowedOrigin` (the HTTPS origin allowed to embed the widget)
+- `phoneLine.businessHours` (`start` and `end` as `HH:MM`), `phoneLine.outOfHoursGuidance`, `phoneLine.greetingText`,
+  `phoneLine.recordingConsentText` and `phoneLine.transcriptConsentText`
+- `knowledgeDocuments`, a list of `title`, `body` and `sourceUrl` entries
+
+Before a production run, check the rendered configuration's remote database without uploading anything:
 
 ```sh
 npx vite build
-npx wrangler deploy --env production --dry-run --outdir <an empty directory you create>
+npx wrangler deploy --env production --config wrangler.production.jsonc --dry-run --outdir <an empty directory you create>
 ```
 
 ## Checks
 
-Register the production tenant, roles, answer documents, invitations and web widget with one command. The command
-does nothing unless `--target local` or `--target production` is named; use `--target local` for the machine-local D1.
-Invitation addresses and the allowed web origin are supplied at runtime and are not stored in the repository.
+Register the tenant, roles, answer documents, invitations, bot profile, web widget and phone line with one command.
+The command does nothing unless `--target local` or `--target production` is named. `--target local` uses the sample
+data file and the machine-local D1. Invitation addresses are supplied at runtime and are not stored in the repository.
 
 ```sh
 npx tsx scripts/seed-production.ts --target local --superadmin-email <address> --owner-email <address> \
-  --web-origin <origin> [--persist-to <directory>]
+  [--tenant-data <path>] [--persist-to <directory>]
 ```
-
-The seed writes the repository's sample tenant data for both targets; review and replace that sample data before using
-`--target production`. Before using `--target production`, set `env.production.vars.INQUIRY_SERVICE_STATE` in `wrangler.jsonc` to `released`.
 
 ```sh
 npm run typecheck   # type check for the server and the web app
