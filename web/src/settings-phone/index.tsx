@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { OrganizationListResponse, PhoneSettingsDto } from '../../../src/contract/v1/dto';
+import type {
+  OrganizationListResponse,
+  PhoneSettingsDto,
+  TenantPhoneNumberAssignmentResponse,
+} from '../../../src/contract/v1/dto';
 import { SettingsFrame } from '../settings-tabs';
 import { useSettingsResource } from '../settings-tabs/adapter/repository/useSettingsResource';
 import { settingsSaveMessage } from '../settings-tabs/domain/SettingsSaveMessage';
 import { apiRequest } from '../shared/api/apiClient';
 import { ScreenState } from '../shared/presentation/ScreenState';
+import { PhoneNumberAssignmentSection } from './adapter/presentation/PhoneNumberAssignmentSection';
 import { PhoneSettingsForm } from './adapter/presentation/PhoneSettingsForm';
 
 export const PhoneSettingsPage = () => (
@@ -16,6 +21,11 @@ export const PhoneSettingsPage = () => (
 const PhoneSettingsContainer = ({ tenantId }: { readonly tenantId: string }) => {
   const { load, save, saveSettings, reload } = useSettingsResource<PhoneSettingsDto>(tenantId, 'phone');
   const [organizations, setOrganizations] = useState<OrganizationListResponse['organizations']>([]);
+  const [assignment, setAssignment] = useState<
+    | { readonly kind: 'loading' }
+    | { readonly kind: 'loaded'; readonly value: TenantPhoneNumberAssignmentResponse['assignment'] }
+    | { readonly kind: 'failed'; readonly message: string }
+  >({ kind: 'loading' });
   const [organizationFailure, setOrganizationFailure] = useState<{
     readonly status: number;
     readonly message: string;
@@ -33,6 +43,21 @@ const PhoneSettingsContainer = ({ tenantId }: { readonly tenantId: string }) => 
   useEffect(() => {
     loadOrganizations();
   }, [loadOrganizations]);
+  useEffect(() => {
+    void apiRequest<TenantPhoneNumberAssignmentResponse>('GET', `/tenants/${tenantId}/phone-number-assignment`).then(
+      (result) => {
+        if (result.ok) {
+          setAssignment({ kind: 'loaded', value: result.data.assignment });
+          return;
+        }
+        if (result.status === 404) {
+          setAssignment({ kind: 'loaded', value: null });
+          return;
+        }
+        setAssignment({ kind: 'failed', message: result.message });
+      },
+    );
+  }, [tenantId]);
   if (organizationFailure !== null) {
     return (
       <ScreenState
@@ -55,13 +80,25 @@ const PhoneSettingsContainer = ({ tenantId }: { readonly tenantId: string }) => 
   }
   if (load.kind === 'loading') return <ScreenState kind="loading" />;
   return (
-    <PhoneSettingsEditor
-      current={load.value}
-      saving={save.kind === 'saving'}
-      message={settingsSaveMessage(save)}
-      onSave={saveSettings}
-      organizations={organizations}
-    />
+    <div className="flex w-full flex-col gap-5">
+      {assignment.kind === 'loaded' && assignment.value !== null ? (
+        <PhoneNumberAssignmentSection assignment={assignment.value} />
+      ) : assignment.kind === 'failed' ? (
+        <div
+          className="w-full max-w-[640px] rounded-xl border border-line bg-surface p-5 text-[15px] text-text"
+          role="alert"
+        >
+          {assignment.message}
+        </div>
+      ) : null}
+      <PhoneSettingsEditor
+        current={load.value}
+        saving={save.kind === 'saving'}
+        message={settingsSaveMessage(save)}
+        onSave={saveSettings}
+        organizations={organizations}
+      />
+    </div>
   );
 };
 

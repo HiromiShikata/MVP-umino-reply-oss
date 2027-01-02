@@ -328,6 +328,13 @@ export interface PhoneSettingsDto {
   readonly handoffDestination: string | null;
   readonly organizationId: string | null;
 }
+export interface PhoneNumberAssignmentDto {
+  readonly phoneNumber: string;
+  readonly assignedAt: string;
+}
+export interface TenantPhoneNumberAssignmentResponse {
+  readonly assignment: PhoneNumberAssignmentDto | null;
+}
 
 export interface InvitationCreateRequest {
   readonly email: string;

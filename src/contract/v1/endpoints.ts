@@ -533,6 +533,16 @@ export const API_V1_ENDPOINTS: readonly EndpointDefinition[] = [
     request: 'PhoneSettingsDto',
     response: 'PhoneSettingsDto',
   },
+  {
+    id: 'settings.phoneNumberAssignment.read',
+    method: 'GET',
+    path: '/tenants/:tenantId/phone-number-assignment',
+    auth: perm('ResponseSettings'),
+    screens: [11],
+    implemented: true,
+    request: null,
+    response: 'TenantPhoneNumberAssignmentResponse',
+  },
 
   {
     id: 'user.list',
