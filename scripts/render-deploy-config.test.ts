@@ -107,6 +107,12 @@ describe('renderDeployConfig', () => {
     expect(renderDeployConfig(base, withoutReverse)).toEqual({ ok: false, missing: ['COMPANY_SYMBOL_REVERSE_SVG'] });
   });
 
+  it('stops before any change when a company symbol is larger than 48 KB', () => {
+    const oversized = `<svg xmlns="http://www.w3.org/2000/svg">${'a'.repeat(48 * 1024)}</svg>`;
+    const result = renderDeployConfig(base, { ...completeEnvironment(), COMPANY_SYMBOL_REVERSE_SVG: oversized });
+    expect(result).toEqual({ ok: false, missing: [], invalid: ['COMPANY_SYMBOL_REVERSE_SVG'] });
+  });
+
   it('never puts a value into the report of missing names', () => {
     const environment = { ...completeEnvironment(), OPENAI_API_KEY: undefined, PUBLIC_BASE_URL: '' };
     const result = renderDeployConfig(base, environment);

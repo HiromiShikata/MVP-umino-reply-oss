@@ -20,6 +20,9 @@ export const REQUIRED_DEPLOY_VARIABLES = [
   'GOOGLE_CLIENT_ID',
 ] as const;
 
+export const COMPANY_SYMBOL_VARIABLES = ['COMPANY_SYMBOL_SVG', 'COMPANY_SYMBOL_REVERSE_SVG'] as const;
+export const COMPANY_SYMBOL_SVG_MAX_BYTES = 48 * 1024;
+
 export const REQUIRED_DEPLOY_SECRETS = [
   'CLOUDFLARE_API_TOKEN',
   'CLOUDFLARE_ACCOUNT_ID',
@@ -66,6 +69,10 @@ export const renderDeployConfig = (base: BaseWranglerConfig, environment: Enviro
   const value = (name: (typeof REQUIRED_DEPLOY_VARIABLES)[number]): string => present(environment, name) ?? '';
   const hostName = hostNameOf(value('PUBLIC_BASE_URL'));
   if (hostName === undefined) return { ok: false, missing: [], invalid: ['PUBLIC_BASE_URL'] };
+  const oversized = COMPANY_SYMBOL_VARIABLES.filter(
+    (name) => Buffer.byteLength(value(name), 'utf8') > COMPANY_SYMBOL_SVG_MAX_BYTES,
+  );
+  if (oversized.length > 0) return { ok: false, missing: [], invalid: oversized };
   const production = {
     name: value('WORKER_NAME'),
     vars: {
